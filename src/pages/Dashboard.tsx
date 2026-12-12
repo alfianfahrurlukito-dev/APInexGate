@@ -7,6 +7,7 @@ import { useCustomer } from '../auth/CustomerContext'
 import { userApi, type CustomerStats } from '../auth/userApi'
 import { formatFullTokenCount, formatTokenCount, formatUsdBalance, formatUsdExact, formatUsdFromTokens } from '../../shared/billing'
 import { apiBase, siteName } from '../lib/brand'
+import { track } from '../lib/analytics'
 import './Dashboard.css'
 
 type SnippetLang = 'curl' | 'Python' | 'JavaScript' | 'TypeScript'
@@ -25,6 +26,15 @@ export function Dashboard() {
   const [promoOpen, setPromoOpen] = useState(false)
   const [promoCode, setPromoCode] = useState('')
   const [promoBusy, setPromoBusy] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('signed_up') !== '1') return
+    track('sign_up')
+    params.delete('signed_up')
+    const qs = params.toString()
+    window.history.replaceState({}, '', `${location.pathname}${qs ? `?${qs}` : ''}`)
+  }, [location.pathname, location.search])
 
   function loadRewards() {
     return userApi

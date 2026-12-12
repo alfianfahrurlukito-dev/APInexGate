@@ -7,6 +7,7 @@ import {
 } from '../auth/userApi'
 import { formatUsdBalance, formatUsdExact, usdFromTokens } from '../../shared/billing'
 import { formatIdr } from '../lib/currency'
+import { track } from '../lib/analytics'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import './Billing.css'
@@ -121,6 +122,7 @@ export function Billing() {
         const { payment } = await userApi.poketoPayment(watchId)
         if (payment.creditedAt) {
           setBanner(`Balance credited: +${formatUsdExact(payment.creditsUsdCents / 100)}`)
+          track('topup_completed', { credits_usd: payment.creditsUsdCents / 100 })
           toast('Top-up credited to your wallet', 'info')
           setWatchId(null)
           void refresh()
@@ -150,6 +152,7 @@ export function Billing() {
 
   async function startPayment() {
     if (!isAmountValid || busy) return
+    track('topup_start', { amount_idr: numAmount })
     setBusy(true)
     try {
       const { payment } = await userApi.createPoketoTopup(numAmount)

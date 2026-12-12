@@ -4,6 +4,7 @@ import { userApi, type CustomerApiKey } from '../auth/userApi'
 import { formatUsdExact, usdFromTokens } from '../../shared/billing'
 import { Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
+import { track } from '../lib/analytics'
 
 import './ApiKeys.css'
 
@@ -82,6 +83,7 @@ function KeysPanel() {
       setName('')
       setLimitInput('')
       void navigator.clipboard?.writeText(data.secret)
+      track('api_key_created', { has_spend_limit: spendLimitDollars !== null })
       toast('API key created & copied to clipboard!')
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : 'Could not create key', 'error')
