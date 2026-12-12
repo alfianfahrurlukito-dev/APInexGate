@@ -96,7 +96,7 @@ export function AdminCloud() {
   return (
     <>
       <AdminPageHeader
-        title="Cloud"
+        title="AI Agent"
         description={`${instances.length} instances — ${running} running, ${suspended} suspended`}
       />
 

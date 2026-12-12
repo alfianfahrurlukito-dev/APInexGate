@@ -42,7 +42,7 @@ const sections = [
   { to: '/admin/usage', label: 'Usage', end: false, icon: IconPulse },
   { to: '/admin/statistics', label: 'Statistics', end: false, icon: IconActivity },
   { to: '/admin/audit-logs', label: 'Audit Logs', end: false, icon: IconShield },
-  { to: '/admin/cloud', label: 'Cloud', end: false, icon: IconCloud },
+  { to: '/admin/cloud', label: 'AI Agent', end: false, icon: IconCloud },
 ]
 
 export function AdminLayout() {

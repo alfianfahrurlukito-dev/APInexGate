@@ -40,7 +40,7 @@ const navItems: Array<{ to: string; label: string; end: boolean; external?: bool
   { to: '/billing', label: 'Top up', end: false, icon: IconTopup },
   { to: '/rpm', label: 'RPM', end: false, icon: IconRpm },
   { to: '/playground', label: 'Playground', end: false, icon: IconChat },
-  { to: '/cloud', label: 'Cloud', end: false, icon: IconCloud },
+  { to: '/cloud', label: 'AI Agent', end: false, icon: IconCloud },
   { to: '/status', label: 'Status', end: false, icon: IconStatus },
 ]
 

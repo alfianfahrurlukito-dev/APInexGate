@@ -6,7 +6,7 @@ import { Layout } from './Layout'
 import { PublicChrome } from './PublicChrome'
 
 /** Paths that guests may open without login (SEO + pricing). */
-const PUBLIC_APP_PATHS = new Set(['/models', '/status'])
+const PUBLIC_APP_PATHS = new Set(['/models', '/status', '/cloud'])
 
 type Actions = { logout: () => Promise<void>; refresh: () => Promise<void> }
 

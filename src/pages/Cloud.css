@@ -69,6 +69,98 @@
   color: var(--accent);
 }
 
+.cloud-steps {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cloud-steps h3 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+  color: var(--text);
+}
+
+.cloud-steps-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.cloud-steps-list li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: var(--bg-subtle, #f8fafc);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.cloud-steps-list li.done {
+  background: #f0fdf4;
+}
+
+.cloud-step-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cloud-steps-list li.done .cloud-step-icon {
+  background: #22c55e;
+  color: #fff;
+}
+
+.cloud-steps-list li strong {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.15rem;
+}
+
+.cloud-steps-list li p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.cloud-steps-list li p a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.cloud-steps-list li p a:hover {
+  text-decoration: underline;
+}
+
+.cloud-steps-list li p code {
+  background: var(--border);
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  font-size: 0.78rem;
+}
+
+.cloud-step-status {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 0.2rem;
+}
+
 .cloud-field {
   display: block;
   margin-bottom: 1rem;
@@ -263,4 +355,260 @@
 
 .btn-danger:hover {
   background: #fef2f2;
+}
+
+/* ── Landing page ── */
+
+.cloud-landing {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+.cloud-landing section {
+  margin-bottom: 3rem;
+}
+
+.cloud-landing h2 {
+  font-size: 1.35rem;
+  margin-bottom: 1rem;
+  color: var(--text);
+}
+
+.cloud-hero {
+  text-align: center;
+  padding: 3rem 0 2rem;
+}
+
+.cloud-hero-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(214, 56, 125, 0.08));
+  color: var(--accent);
+  margin-bottom: 1.25rem;
+}
+
+.cloud-hero h1 {
+  font-size: 2.25rem;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+  color: var(--text);
+}
+
+.cloud-hero-lead {
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  max-width: 600px;
+  margin: 0 auto 1.5rem;
+}
+
+.cloud-hero-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.cloud-hero-price {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.cloud-hero-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.cloud-what {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 2rem;
+}
+
+.cloud-what p {
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin-bottom: 0.75rem;
+}
+
+.cloud-what p:last-child {
+  margin-bottom: 0;
+}
+
+.cloud-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.25rem;
+}
+
+.cloud-step-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  background: var(--card-bg);
+}
+
+.cloud-step-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.cloud-step-card h3 {
+  font-size: 0.95rem;
+  margin-bottom: 0.5rem;
+  color: var(--text);
+}
+
+.cloud-step-card p {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.cloud-step-card a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.cloud-step-card a:hover {
+  text-decoration: underline;
+}
+
+.cloud-step-card code {
+  background: var(--bg-subtle, #f1f5f9);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+
+.cloud-compare-table {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cloud-compare-header,
+.cloud-compare-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 0;
+}
+
+.cloud-compare-header {
+  background: var(--bg-subtle, #f8fafc);
+  font-weight: 600;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cloud-compare-header > span,
+.cloud-compare-row > span {
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.cloud-compare-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.cloud-compare-row:last-child {
+  border-bottom: none;
+}
+
+.cloud-compare-highlight {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.cloud-compare-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.75rem;
+}
+
+.cloud-faq details {
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 0;
+}
+
+.cloud-faq details:last-of-type {
+  border-bottom: none;
+}
+
+.cloud-faq summary {
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  padding: 0.25rem 0;
+  color: var(--text);
+}
+
+.cloud-faq summary:hover {
+  color: var(--accent);
+}
+
+.cloud-faq details p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.7;
+  margin-top: 0.5rem;
+  padding-left: 1rem;
+}
+
+.cloud-bottom-cta {
+  text-align: center;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 2.5rem 2rem;
+}
+
+.cloud-bottom-cta h2 {
+  margin-bottom: 0.5rem;
+}
+
+.cloud-bottom-cta p {
+  color: var(--text-secondary);
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .cloud-hero h1 {
+    font-size: 1.6rem;
+  }
+
+  .cloud-hero-lead {
+    font-size: 0.95rem;
+  }
+
+  .cloud-compare-header,
+  .cloud-compare-row {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+
+  .cloud-compare-header > span,
+  .cloud-compare-row > span {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.78rem;
+  }
 }
