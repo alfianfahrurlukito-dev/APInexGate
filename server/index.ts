@@ -295,7 +295,7 @@ if (existsSync(path.join(distDir, 'index.html'))) {
     if (request.method === 'GET' && pathname.startsWith('/developers')) {
       const docsPath = pathname.replace(/^\/developers/, '/docs') || '/docs'
       const qs = url.includes('?') ? url.slice(url.indexOf('?')) : ''
-      return reply.redirect(301, `${docsPath}${qs}`)
+      return reply.redirect(`${docsPath}${qs}`, 301)
     }
 
     const isApi =
