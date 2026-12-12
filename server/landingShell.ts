@@ -57,6 +57,10 @@ const FAQ_ITEMS: Array<{ q: string; a: string }> = [
     q: 'CLI dan editor apa saja yang didukung?',
     a: 'Cursor, OpenCode, Hermes, Codex, dan Claude Code didukung lewat base URL yang sama. Claude Code memakai origin tanpa /v1 dan API key sebagai auth token.',
   },
+  {
+    q: 'Bisa deploy AI Agent tanpa VPS?',
+    a: 'Bisa. Tokenation menyediakan Hermes Agent terkelola seharga Rp29.000/bulan pada harga perkenalan beta. Deploy langsung dari dashboard, hubungkan bot Telegram, dan agent jalan 24/7 tanpa setup server, Docker, atau Linux.',
+  },
 ]
 
 type FreeModelRow = { id: string; name: string; context_window: string }
@@ -133,6 +137,58 @@ function renderShell(): string {
     <div class="lp-shell-cta">
       <a class="btn btn-primary btn-lg" href="/register">Ambil API key gratis</a>
       <a class="btn btn-secondary btn-lg" href="/models">Jelajahi ${activeCount} model</a>
+    </div>
+  </section>
+
+  <section class="lp-section lp-agent" id="ai-agent">
+    <div class="lp-agent-layout">
+      <div class="lp-agent-copy">
+        <span class="lp-kicker">AI Agent · Tanpa VPS</span>
+        <h2>Punya agent AI pribadi.<br><span class="lp-hero-gradient-text">Tanpa sewa VPS.</span></h2>
+        <p>Deploy Hermes Agent 24/7 langsung dari dashboard. Cukup hubungkan bot Telegram — tanpa install Linux, Docker, atau mikir uptime. Model AI-nya diambil dari Tokenation.</p>
+        <div class="lp-agent-points">
+          <span class="lp-agent-point"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"></path></svg>Deploy di bawah 2 menit</span>
+          <span class="lp-agent-point"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"></path></svg>Online 24/7</span>
+          <span class="lp-agent-point"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"></path></svg>Chat lewat Telegram</span>
+        </div>
+        <div class="lp-section-actions lp-agent-actions">
+          <a class="btn btn-primary btn-lg" href="/cloud">Deploy agent sekarang</a>
+          <span class="lp-agent-action-note">Rp29rb/bulan · dari saldo wallet</span>
+        </div>
+        <p class="lp-fineprint">Tanpa kartu kredit · tanpa setup server · bisa berhenti kapan saja.</p>
+      </div>
+      <div class="lp-agent-visual">
+        <div class="lp-agent-glow" aria-hidden="true"></div>
+        <div class="lp-agent-chat">
+          <div class="lp-agent-chat-head">
+            <span class="lp-agent-avatar"><img src="/brand/hermes.png" alt="Hermes Agent"></span>
+            <span class="lp-agent-identity"><strong>Hermes Agent</strong><small><span class="lp-agent-live" aria-hidden="true"></span>online · 24/7</small></span>
+            <span class="lp-agent-telegram">Telegram</span>
+          </div>
+          <div class="lp-agent-thread">
+            <div class="lp-agent-msg is-user">Bantu susun rencana konten Instagram seminggu.</div>
+            <div class="lp-agent-msg is-agent"><strong>Hermes</strong>Siap. Aku buat 7 ide + caption, plus jam posting terbaik.</div>
+            <div class="lp-agent-msg is-user">Gas. Kabari aku tiap pagi ya.</div>
+            <div class="lp-agent-msg is-agent"><strong>Hermes</strong>Dijadwalkan. Aku kirim lewat Telegram ini setiap pagi.</div>
+            <span class="lp-agent-typing" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="lp-agent-models">
+            <span>Ditenagai model favoritmu</span>
+            <div class="lp-agent-model-row">
+              <span class="lp-agent-model"><img src="/brand/gpt.png" alt="">GPT</span>
+              <span class="lp-agent-model"><img src="/brand/claude.png" alt="">Claude</span>
+              <span class="lp-agent-model"><img src="/brand/gemini.png" alt="">Gemini</span>
+              <span class="lp-agent-model"><img src="/brand/deepseek.png" alt="">DeepSeek</span>
+            </div>
+          </div>
+        </div>
+        <div class="lp-agent-price">
+          <span class="lp-agent-price-badge">Hemat 51%</span>
+          <span class="lp-agent-price-old">Rp59.000</span>
+          <strong>Rp29.000<small>/bulan</small></strong>
+          <span class="lp-agent-price-note">Harga perkenalan beta</span>
+        </div>
+      </div>
     </div>
   </section>
 

@@ -382,6 +382,124 @@ function ProviderBand({ activeCount }: { activeCount: number }) {
   )
 }
 
+/* ——— AI Agent ——— */
+
+const AGENT_MODELS = ['GPT', 'Claude', 'Gemini', 'DeepSeek'] as const
+
+function AgentSection() {
+  const reduce = useReducedMotion()
+  return (
+    <Reveal className="lp-section lp-agent" id="ai-agent">
+      <div className="lp-agent-layout">
+        <div className="lp-agent-copy">
+          <span className="lp-kicker">AI Agent · Tanpa VPS</span>
+          <h2>
+            Punya agent AI pribadi.
+            <br />
+            <span className="lp-grad-text">Tanpa sewa VPS.</span>
+          </h2>
+          <p>
+            Deploy Hermes Agent 24/7 langsung dari dashboard. Cukup hubungkan bot Telegram — tanpa
+            install Linux, Docker, atau mikir uptime. Model AI-nya diambil dari <BrandName />.
+          </p>
+          <div className="lp-agent-points">
+            <span className="lp-agent-point">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m4 12 5 5L20 6" />
+              </svg>
+              Deploy di bawah 2 menit
+            </span>
+            <span className="lp-agent-point">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m4 12 5 5L20 6" />
+              </svg>
+              Online 24/7
+            </span>
+            <span className="lp-agent-point">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m4 12 5 5L20 6" />
+              </svg>
+              Chat lewat Telegram
+            </span>
+          </div>
+          <div className="lp-section-actions lp-agent-actions">
+            <a className="btn btn-primary btn-lg" href="/cloud">
+              Deploy agent sekarang
+            </a>
+            <span className="lp-agent-action-note">Rp29rb/bulan · dari saldo wallet</span>
+          </div>
+          <p className="lp-fineprint">
+            Tanpa kartu kredit · tanpa setup server · bisa berhenti kapan saja.
+          </p>
+        </div>
+
+        <div className="lp-agent-visual">
+          <div className="lp-agent-glow" aria-hidden />
+          <div className="lp-agent-chat">
+            <div className="lp-agent-chat-head">
+              <span className="lp-agent-avatar">
+                <img src="/brand/hermes.png" alt="Hermes Agent" />
+              </span>
+              <span className="lp-agent-identity">
+                <strong>Hermes Agent</strong>
+                <small>
+                  <span className="lp-agent-live" aria-hidden />
+                  online · 24/7
+                </small>
+              </span>
+              <span className="lp-agent-telegram">Telegram</span>
+            </div>
+
+            <div className="lp-agent-thread">
+              <div className="lp-agent-msg is-user">Bantu susun rencana konten Instagram seminggu.</div>
+              <div className="lp-agent-msg is-agent">
+                <strong>Hermes</strong>
+                Siap. Aku buat 7 ide + caption, plus jam posting terbaik.
+              </div>
+              <div className="lp-agent-msg is-user">Gas. Kabari aku tiap pagi ya.</div>
+              <div className="lp-agent-msg is-agent">
+                <strong>Hermes</strong>
+                Dijadwalkan. Aku kirim lewat Telegram ini setiap pagi.
+              </div>
+              <span className="lp-agent-typing" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
+
+            <div className="lp-agent-models">
+              <span>Ditenagai model favoritmu</span>
+              <div className="lp-agent-model-row">
+                {AGENT_MODELS.map((provider) => (
+                  <span key={provider} className="lp-agent-model">
+                    <ProviderIcon provider={provider} size={14} />
+                    {provider}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <motion.div
+            className="lp-agent-price"
+            style={reduce ? undefined : { rotate: -2 }}
+            animate={reduce ? undefined : { y: [0, -6, 0] }}
+            transition={{ duration: 4.6, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <span className="lp-agent-price-badge">Hemat 51%</span>
+            <span className="lp-agent-price-old">Rp59.000</span>
+            <strong>
+              Rp29.000<small>/bulan</small>
+            </strong>
+            <span className="lp-agent-price-note">Harga perkenalan beta</span>
+          </motion.div>
+        </div>
+      </div>
+    </Reveal>
+  )
+}
+
 /* ——— Plans ——— */
 
 function PlansSection({
@@ -924,6 +1042,10 @@ const FAQ_ITEMS: Array<{ q: string; a: string }> = [
     q: 'CLI dan editor apa saja yang didukung?',
     a: 'Cursor, OpenCode, Hermes, Codex, dan Claude Code didukung lewat base URL yang sama. Claude Code memakai origin tanpa /v1 dan API key sebagai auth token.',
   },
+  {
+    q: 'Bisa deploy AI Agent tanpa VPS?',
+    a: 'Bisa. Tokenation menyediakan Hermes Agent terkelola seharga Rp29.000/bulan pada harga perkenalan beta. Deploy langsung dari dashboard, hubungkan bot Telegram, dan agent jalan 24/7 tanpa setup server, Docker, atau Linux.',
+  },
 ]
 
 function FaqSection() {
@@ -1012,6 +1134,7 @@ function LandingFooter() {
         <div className="lp-footer-col">
           <span>Produk</span>
           <a href="/models">Model</a>
+          <a href="/cloud">AI Agent</a>
           <a href="/pricing">Harga</a>
           <a href="/status">Status</a>
         </div>
@@ -1148,6 +1271,7 @@ export function Landing() {
           </a>
           <nav className="lp-nav" aria-label="Navigasi utama">
             <a href="/models">Model</a>
+            <a href="#ai-agent">AI Agent</a>
             <a href="#harga">Harga</a>
             <a href="/docs">Dokumentasi</a>
             <a href="/status">Status</a>
@@ -1232,6 +1356,8 @@ export function Landing() {
       </section>
 
       <ProviderBand activeCount={activeCount} />
+
+      <AgentSection />
 
       <FeatureGrid freeQuota={freeQuota} />
 

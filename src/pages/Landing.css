@@ -908,6 +908,361 @@
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
+/* ——— AI Agent ——— */
+
+.lp-agent {
+  padding-top: 88px;
+  scroll-margin-top: 90px;
+}
+
+.lp-agent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.lp-agent-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 560px;
+}
+
+.lp-agent-copy h2 {
+  font-size: clamp(30px, 3.6vw, 42px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  color: var(--lp-ink);
+}
+
+.lp-agent-copy > p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--lp-body);
+}
+
+.lp-agent-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.lp-agent-point {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid var(--lp-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--lp-body);
+}
+
+.lp-agent-point svg {
+  color: var(--lp-accent);
+  flex-shrink: 0;
+}
+
+.lp-agent-actions {
+  align-items: center;
+  margin-top: 6px;
+}
+
+.lp-agent-action-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lp-muted);
+}
+
+.lp-agent-visual {
+  position: relative;
+  padding: 8px 12px 34px 0;
+}
+
+.lp-agent-glow {
+  position: absolute;
+  inset: 12% 4% 8% 10%;
+  z-index: 0;
+  border-radius: 40px;
+  background:
+    radial-gradient(65% 65% at 70% 20%, rgba(229, 70, 143, 0.22), transparent 70%),
+    radial-gradient(55% 55% at 20% 80%, rgba(255, 138, 92, 0.2), transparent 72%);
+  filter: blur(34px);
+  pointer-events: none;
+}
+
+.lp-agent-chat {
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--lp-line);
+  border-radius: 26px;
+  background: #ffffff;
+  box-shadow: 0 38px 80px -48px rgba(15, 23, 42, 0.5);
+  overflow: hidden;
+}
+
+.lp-agent-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--lp-line);
+  background: linear-gradient(120deg, #fff, #fdf6f9 70%, #fff7f2);
+}
+
+.lp-agent-avatar {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--lp-line);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.45);
+}
+
+.lp-agent-avatar img {
+  width: 31px;
+  height: 31px;
+  object-fit: contain;
+}
+
+.lp-agent-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lp-agent-identity strong {
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  color: var(--lp-ink);
+}
+
+.lp-agent-identity small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--lp-muted);
+}
+
+.lp-agent-live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.14);
+}
+
+.lp-agent-telegram {
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #e8f6fd;
+  color: #1d8fc5;
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.lp-agent-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background:
+    radial-gradient(80% 75% at 15% 0%, rgba(255, 138, 92, 0.07), transparent 65%),
+    var(--lp-soft);
+}
+
+.lp-agent-msg {
+  max-width: 86%;
+  padding: 10px 13px;
+  border-radius: 16px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.lp-agent-msg.is-user {
+  align-self: flex-end;
+  border-bottom-right-radius: 5px;
+  background: linear-gradient(135deg, #ff8a5c, #e5468f);
+  color: #ffffff;
+  box-shadow: 0 12px 24px -18px rgba(214, 56, 125, 0.8);
+}
+
+.lp-agent-msg.is-agent {
+  align-self: flex-start;
+  border: 1px solid var(--lp-line);
+  border-bottom-left-radius: 5px;
+  background: #ffffff;
+  color: var(--lp-body);
+}
+
+.lp-agent-msg strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--lp-accent);
+}
+
+.lp-agent-typing {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--lp-line);
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.lp-agent-typing i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c4cad6;
+  animation: lp-agent-typing 1.2s ease-in-out infinite;
+}
+
+.lp-agent-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.lp-agent-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes lp-agent-typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+.lp-agent-models {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--lp-line);
+  background: #ffffff;
+}
+
+.lp-agent-models > span {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lp-muted);
+}
+
+.lp-agent-model-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lp-agent-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--lp-line);
+  border-radius: 999px;
+  background: var(--lp-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--lp-body);
+}
+
+.lp-agent-model img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.lp-agent-price {
+  position: absolute;
+  right: -10px;
+  bottom: 0;
+  z-index: 2;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+  border: 1px solid #f3c3d6;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 26px 48px -28px rgba(15, 23, 42, 0.42);
+  transform: rotate(-2deg);
+}
+
+.lp-agent-price-badge {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff8a5c, #e5468f);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+}
+
+.lp-agent-price-old {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lp-body);
+  text-decoration: line-through;
+}
+
+.lp-agent-price strong {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  color: var(--lp-ink);
+}
+
+.lp-agent-price strong small {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--lp-muted);
+}
+
+.lp-agent-price-note {
+  font-size: 10px;
+  font-weight: 550;
+  color: var(--lp-body);
+}
+
 /* ——— Plans ——— */
 
 .lp-plans-grid {
@@ -1690,6 +2045,21 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .lp-agent-layout {
+    grid-template-columns: 1fr;
+    gap: 42px;
+  }
+
+  .lp-agent-copy {
+    max-width: 640px;
+  }
+
+  .lp-agent-visual {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
   .lp-free-layout,
   .lp-price-layout {
     grid-template-columns: 1fr;
@@ -1831,6 +2201,23 @@
     padding-top: 62px;
   }
 
+  .lp-agent {
+    padding-top: 64px;
+  }
+
+  .lp-agent-visual {
+    padding: 0;
+  }
+
+  .lp-agent-price {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    margin: 12px 12px 0;
+    transform: rotate(-1deg);
+  }
+
   .lp-feature-grid,
   .lp-plans-grid,
   .lp-bonus-grid,
@@ -1898,6 +2285,25 @@
     padding: 20px;
   }
 
+  .lp-agent-chat-head,
+  .lp-agent-thread,
+  .lp-agent-models {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .lp-agent-telegram {
+    display: none;
+  }
+
+  .lp-agent-msg {
+    font-size: 12px;
+  }
+
+  .lp-agent-price strong {
+    font-size: 24px;
+  }
+
   .lp-plan-tokens {
     font-size: 26px;
   }
@@ -1925,6 +2331,7 @@
   .lp-live-dot,
   .lp-marquee-track,
   .lp-wallet-bar i,
+  .lp-agent-typing i,
   .lp-caret.is-blink {
     animation: none !important;
   }
