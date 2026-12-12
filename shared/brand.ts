@@ -18,7 +18,7 @@ function strip(url: string) {
 }
 
 export function siteName() {
-  return env('SITE_NAME') || 'Gateway'
+  return env('SITE_NAME') || 'Tokenation'
 }
 
 export function brandSlug() {
