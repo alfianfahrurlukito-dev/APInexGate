@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PROVIDER_ORDER } from '../../shared/providers'
 import { ProviderIcon } from '../components/ProviderIcon'
+import { usePageMeta } from '../lib/usePageMeta'
 
 import './Status.css'
 
@@ -55,6 +56,11 @@ function uptimeLabel(value: number | null) {
 }
 
 export function StatusPage() {
+  usePageMeta({
+    title: 'System Status & Uptime',
+    description: 'Monitor uptime live semua model AI di Tokenation. 50 model dipantau dengan health check otomatis.',
+    canonicalPath: '/status',
+  })
   const [data, setData] = useState<StatusPayload | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [provider, setProvider] = useState('All')

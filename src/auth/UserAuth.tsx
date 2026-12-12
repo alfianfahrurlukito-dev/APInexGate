@@ -4,6 +4,7 @@ import { captureReferralFromUrl, getStoredReferralCode } from './referral'
 import { userApi, type CustomerUser } from './userApi'
 
 import { BrandName } from '../components/BrandName'
+import { usePageMeta } from '../lib/usePageMeta'
 import '../admin/AdminAuth.css'
 import './UserAuth.css'
 
@@ -36,6 +37,13 @@ function publicAuthError(raw: string) {
 
 export function UserAuth(props: UserAuthProps) {
   const location = useLocation()
+  const isLogin = props.variant === 'page' ? props.initialMode === 'login' : true
+  usePageMeta({
+    title: isLogin ? 'Masuk' : 'Daftar',
+    description: isLogin ? 'Masuk ke dashboard Tokenation dengan Google.' : 'Buat akun Tokenation gratis untuk akses 50+ model AI.',
+    canonicalPath: location.pathname,
+    noindex: true,
+  })
   const [user, setUser] = useState<CustomerUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [googleEnabled, setGoogleEnabled] = useState(true)

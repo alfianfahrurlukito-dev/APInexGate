@@ -9,6 +9,7 @@ import { userApi } from '../auth/userApi'
 import { captureReferralFromUrl } from '../auth/referral'
 import { useSiteLinks } from '../lib/siteLinks'
 import { apiOrigin } from '../lib/brand'
+import { usePageMeta } from '../lib/usePageMeta'
 import { formatIdr } from '../lib/currency'
 import { formatTokenCount, formatUsdExact } from '../../shared/billing'
 import { BrandName } from '../components/BrandName'
@@ -1142,7 +1143,7 @@ function LandingFooter() {
           <span>Developer</span>
           <a href="/docs">Dokumentasi</a>
           <a href="/playground">Playground</a>
-          <a href="/developers">API Reference</a>
+          <a href="/docs">API Reference</a>
         </div>
         <div className="lp-footer-col">
           <span>Akun</span>
@@ -1161,6 +1162,10 @@ function LandingFooter() {
 /* ——— Page ——— */
 
 export function Landing() {
+  usePageMeta({
+    title: 'API AI Murah, Bayar Rupiah via QRIS',
+    description: 'Satu API key untuk GPT, Claude, Gemini, DeepSeek. Kuota gratis harian, top-up Rupiah mulai Rp10.000.',
+  })
   const reduce = useReducedMotion()
   const [loggedIn, setLoggedIn] = useState(false)
   const [models, setModels] = useState<PublicModel[]>([])

@@ -103,7 +103,7 @@ export function PublicDocs() {
             <Link className="btn btn-secondary btn-sm" to="/rpm">
               RPM Plans
             </Link>{' '}
-            <Link className="btn btn-ghost btn-sm" to="/developers/errors">
+            <Link className="btn btn-ghost btn-sm" to="/docs/errors">
               Limit headers
             </Link>
           </p>
@@ -135,7 +135,7 @@ claude`}</code>
         <div>
           <h2>Next</h2>
           <p>
-            Catalog: <Link to="/models">Models</Link>. HTTP contract: <Link to="/developers">Reference</Link>.
+            Catalog: <Link to="/models">Models</Link>. HTTP contract: <Link to="/docs">Reference</Link>.
           </p>
           <p>
             <Link className="btn btn-primary btn-sm" to="/register">

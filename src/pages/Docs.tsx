@@ -1293,7 +1293,7 @@ print(r.choices[0].message.content)`
         </li>
         <li>
           Full field reference:{' '}
-          <a href="/developers/models">/developers/models</a>
+          <a href="/docs/models">/docs/models</a>
         </li>
       </ol>
     </div>

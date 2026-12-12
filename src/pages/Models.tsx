@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { userApi, type CustomerModel, type ModelHealthStatus } from '../auth/userApi'
 import { useToast } from '../components/Toast'
+import { usePageMeta } from '../lib/usePageMeta'
 import { ProviderIcon } from '../components/ProviderIcon'
 import { providerSlug } from '../lib/providerStyle'
 
@@ -17,6 +18,11 @@ export function displayModelId(id: string, provider: string): string {
 }
 
 export function Models() {
+  usePageMeta({
+    title: '50 Model AI & Harga per Token',
+    description: 'GPT, Claude, Gemini, DeepSeek, dan 37+ model AI lainnya. Harga dalam Rupiah, uptime live.',
+    canonicalPath: '/models',
+  })
   const { toast } = useToast()
   const [models, setModels] = useState<CustomerModel[]>([])
   const [loading, setLoading] = useState(true)

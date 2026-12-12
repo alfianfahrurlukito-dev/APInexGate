@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import { CustomerShell } from './components/CustomerShell'
 
@@ -91,9 +91,6 @@ export default function App() {
           <Route path="/register" element={<UserAuth variant="page" initialMode="register" />} />
           <Route path="/ref" element={<ReferralLandingRedirect />} />
 
-          <Route path="/developers" element={<DevelopersLayout />}>
-            {developerChildRoutes()}
-          </Route>
           <Route path="/docs" element={<DevelopersLayout />}>
             {developerChildRoutes()}
           </Route>
@@ -286,10 +283,9 @@ export default function App() {
   )
 }
 
-/** Unknown doc paths stay on the section the visitor opened. */
+/** Unknown doc paths stay on the docs overview. */
 function DeveloperSectionHome() {
-  const { pathname } = useLocation()
-  return <Navigate to={pathname.startsWith('/docs') ? '/docs' : '/developers'} replace />
+  return <Navigate to="/docs" replace />
 }
 
 function developerChildRoutes() {

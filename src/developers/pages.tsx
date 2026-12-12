@@ -95,7 +95,7 @@ curl ${API_ORIGIN()}/v1/rpm -H "${AUTH_HEADER}"`}
       <Callout title="This site vs the setup wizard" tone="info">
         <p>
           <a href="/setup">Dashboard setup</a> fills Cursor, OpenCode, Hermes, Codex, and Claude with your real key.
-          The pages under <strong>/docs</strong> and <strong>/developers</strong> are the HTTP contract those clients speak.
+          The pages under <strong>/docs</strong> are the HTTP contract those clients speak.
         </p>
       </Callout>
     </div>

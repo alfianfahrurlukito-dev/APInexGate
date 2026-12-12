@@ -19,6 +19,7 @@ import { formatIdr } from '../lib/currency'
 import { PublicChrome } from '../components/PublicChrome'
 import { ProviderIcon } from '../components/ProviderIcon'
 import { useToast } from '../components/Toast'
+import { usePageMeta } from '../lib/usePageMeta'
 import { ModelPreviewModal, type PreviewModel } from '../components/ModelPreviewModal'
 import {
   displayModelId,
@@ -42,6 +43,11 @@ type PublicModel = {
 }
 
 export function PricingPage() {
+  usePageMeta({
+    title: 'Subscription & Pay-As-You-Go Pricing',
+    description: 'Paket subscription mulai Rp95.000 atau bayar per token. Semua harga dalam Rupiah, top-up via QRIS.',
+    canonicalPath: '/pricing',
+  })
   const { toast } = useToast()
   const [plans, setPlans] = useState<PublicPlan[]>([])
   const [models, setModels] = useState<PublicModel[]>([])

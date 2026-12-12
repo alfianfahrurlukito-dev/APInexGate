@@ -290,6 +290,14 @@ if (existsSync(path.join(distDir, 'index.html'))) {
   // SPA fallback: any unknown non-API GET returns index.html so client routes work.
   app.setNotFoundHandler((request, reply) => {
     const url = request.url
+    const pathname = url.split('?')[0]
+
+    if (request.method === 'GET' && pathname.startsWith('/developers')) {
+      const docsPath = pathname.replace(/^\/developers/, '/docs') || '/docs'
+      const qs = url.includes('?') ? url.slice(url.indexOf('?')) : ''
+      return reply.redirect(301, `${docsPath}${qs}`)
+    }
+
     const isApi =
       url === '/api' || url.startsWith('/api/') ||
       url === '/v1' || url.startsWith('/v1') ||

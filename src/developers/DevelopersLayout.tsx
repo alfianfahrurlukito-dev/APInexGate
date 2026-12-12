@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { apiBase } from '../lib/brand'
 import { BrandName } from '../components/BrandName'
+import { usePageMeta } from '../lib/usePageMeta'
 import './Developers.css'
 
 type NavItem = {
@@ -49,8 +50,43 @@ function Mark() {
   )
 }
 
+const DOC_TITLES: Record<string, string> = {
+  '/docs': 'API Documentation',
+  '/developers': 'API Documentation',
+  '/docs/auth': 'Authentication',
+  '/developers/auth': 'Authentication',
+  '/docs/balance': 'Wallet Balance API',
+  '/developers/balance': 'Wallet Balance API',
+  '/docs/subscription': 'Subscription & Quota API',
+  '/developers/subscription': 'Subscription & Quota API',
+  '/docs/rpm': 'Rate Limits (RPM) API',
+  '/developers/rpm': 'Rate Limits (RPM) API',
+  '/docs/errors': 'Error Codes',
+  '/developers/errors': 'Error Codes',
+  '/docs/models': 'Model Catalog & Endpoints',
+  '/developers/models': 'Model Catalog & Endpoints',
+  '/docs/models/chat': 'Chat Completions API',
+  '/developers/models/chat': 'Chat Completions API',
+  '/docs/models/responses': 'Responses API',
+  '/developers/models/responses': 'Responses API',
+  '/docs/models/messages': 'Messages API',
+  '/developers/models/messages': 'Messages API',
+  '/docs/models/decisions': 'Decisions API',
+  '/developers/models/decisions': 'Decisions API',
+  '/docs/models/connect': 'IDE & SDK Setup',
+  '/developers/models/connect': 'IDE & SDK Setup',
+}
+
 export function DevelopersLayout() {
   const location = useLocation()
+  const path = location.pathname
+  const docTitle = DOC_TITLES[path] || 'API Documentation'
+
+  usePageMeta({
+    title: `${docTitle} — Tokenation API`,
+    description: `Panduan lengkap API Tokenation: ${docTitle}. OpenAI-compatible endpoint, satu API key untuk semua model.`,
+    canonicalPath: path.replace(/^\/developers/, '/docs'),
+  })
 
   useEffect(() => {
     const hash = location.hash.slice(1)
