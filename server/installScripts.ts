@@ -559,7 +559,7 @@ function psHeader(title: string) {
   return `$ErrorActionPreference = "Stop"
 $Key = if ($env:API_KEY) { $env:API_KEY } elseif ($env:AM_KEY) { $env:AM_KEY } else { $null }
 if (-not $Key) { Write-Error 'Set $env:API_KEY then: irm ${SITE_URL()}/i?os=windows&tool=… | iex'; exit 1 }
-$EscapedKey = $Key.Replace('\\', '\\\\').Replace('"', '\\"').Replace([char]13, '\\r').Replace([char]10, '\\n').Replace([char]9, '\\t')
+$EscapedKey = $Key.Replace('\\', '\\\\').Replace('"', '\\"').Replace("\`r", '\\r').Replace("\`n", '\\n').Replace("\`t", '\\t')
 function Write-Utf8NoBom {
   param([Parameter(Mandatory=$true, Position=0)][string]$Path,
         [Parameter(ValueFromPipeline=$true)][string]$Content)
@@ -897,7 +897,7 @@ if (Test-Path $envPath) { Copy-Item $envPath "$envPath.${SLUG()}.bak" -Force }
 $envContent = @'
 OPENAI_API_KEY=__API_KEY__
 OPENAI_BASE_URL=${baseUrl}
-'@.Replace('__API_KEY__', $Key.Replace([char]13, '').Replace([char]10, ''))
+'@.Replace('__API_KEY__', $Key.Replace("\`r", '').Replace("\`n", ''))
 $envContent | Write-Utf8NoBom $envPath
 
 $auth = Join-Path $dir "auth.json"
@@ -984,7 +984,7 @@ if (-not $key) {
 if (-not (Get-Command kimi -ErrorAction SilentlyContinue)) {
   Write-Error "Kimi Code CLI is not installed. Install it, then run this script again. https://www.kimi.com/code/docs/en/kimi-code-cli/guides/getting-started.html"
 }
-$escapedKey = $key.Replace('\\', '\\\\').Replace('"', '\\"').Replace([char]13, '\\r').Replace([char]10, '\\n').Replace([char]9, '\\t')
+$escapedKey = $key.Replace('\\', '\\\\').Replace('"', '\\"').Replace("\`r", '\\r').Replace("\`n", '\\n').Replace("\`t", '\\t')
 $dir = if ($env:KIMI_CODE_HOME) { $env:KIMI_CODE_HOME } else { Join-Path $env:USERPROFILE ".kimi-code" }
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $configPath = Join-Path $dir "config.toml"

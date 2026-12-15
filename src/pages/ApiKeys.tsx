@@ -128,14 +128,7 @@ function KeysPanel() {
   }
 
   function handleCopyKey(key: CustomerApiKey) {
-    if (!key.secret) {
-      // If secret is not available from current session, copy prefix
-      void navigator.clipboard?.writeText(key.prefix)
-      setCopiedKeyId(key.id)
-      setTimeout(() => setCopiedKeyId((cur) => (cur === key.id ? null : cur)), 1800)
-      toast('Prefix copied — create a new key if you lost the secret', 'info')
-      return
-    }
+    if (!key.secret) return
     void navigator.clipboard?.writeText(key.secret)
     setCopiedKeyId(key.id)
     setTimeout(() => setCopiedKeyId((cur) => (cur === key.id ? null : cur)), 1800)
@@ -210,29 +203,31 @@ function KeysPanel() {
                 </div>
 
                 <div className="key-strip-actions">
-                  <button
-                    className="btn btn-secondary btn-sm key-action-copy"
-                    type="button"
-                    onClick={() => handleCopyKey(key)}
-                    title="Copy API key"
-                  >
-                    {copiedKeyId === key.id ? (
-                      <>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                        </svg>
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
+                  {key.secret ? (
+                    <button
+                      className="btn btn-secondary btn-sm key-action-copy"
+                      type="button"
+                      onClick={() => handleCopyKey(key)}
+                      title="Copy API key"
+                    >
+                      {copiedKeyId === key.id ? (
+                        <>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                          </svg>
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  ) : null}
                   <button
                     className="btn btn-ghost btn-sm key-action-limit"
                     type="button"
