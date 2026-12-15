@@ -562,7 +562,7 @@ if (-not $Key) { Write-Error 'Set $env:API_KEY then: irm ${SITE_URL()}/i?os=wind
 $EscapedKey = $Key.Replace('\\', '\\\\').Replace('"', '\\"').Replace("\`r", '\\r').Replace("\`n", '\\n').Replace("\`t", '\\t')
 function Write-Utf8NoBom {
   param([Parameter(Mandatory=$true, Position=0)][string]$Path,
-        [Parameter(ValueFromPipeline=$true)][string]$Content)
+        [Parameter(ValueFromPipeline=$true, Position=1)][string]$Content)
   process { [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false))) }
 }
 Write-Host ""

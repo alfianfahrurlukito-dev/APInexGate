@@ -2209,6 +2209,9 @@ async function proxyModelRequest(input: {
             const publicError = publicModelId === 'free/gpt-6-astra'
               ? 'Model temporarily unavailable'
               : clientSafeUpstreamError(responseStatus, lastError)
+            console.error(
+              `[gateway-fail] path=${path} model=${publicModelId} playground=${playground ? 1 : 0} status=${responseStatus} upstreamStatus=${upstream.status} elapsed=${Date.now() - started}ms raw=${JSON.stringify(lastError).slice(0, 500)}`,
+            )
             return sendError(responseStatus, publicError, 'api_error')
           }
 
@@ -2405,6 +2408,9 @@ async function proxyModelRequest(input: {
         publicModelId === 'free/gpt-6-astra'
           ? 'Model temporarily unavailable'
           : clientSafeUpstreamError(finalStatus, lastError)
+      console.error(
+        `[gateway-fail] path=${path} model=${publicModelId} playground=${playground ? 1 : 0} status=${finalStatus} upstreamStatus=${lastStatus} elapsed=${Date.now() - started}ms raw=${JSON.stringify(lastError).slice(0, 500)}`,
+      )
       return sendError(finalStatus, publicError, 'api_error')
     } finally {
       if (slotAcquired) {
@@ -3190,6 +3196,9 @@ async function proxyDecisionRequest(input: {
         : lastStatus >= 400 && lastStatus < 600
           ? lastStatus
           : 502
+    console.error(
+      `[gateway-fail] path=decisions model=${publicModelId} playground=${playground ? 1 : 0} status=${responseStatus} upstreamStatus=${lastStatus} elapsed=${Date.now() - started}ms raw=${JSON.stringify(lastError).slice(0, 500)}`,
+    )
     return sendError(responseStatus, clientSafeUpstreamError(responseStatus, lastError), 'api_error')
   } finally {
     if (slotAcquired) {
