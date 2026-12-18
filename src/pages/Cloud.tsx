@@ -285,8 +285,8 @@ function CloudDashboard() {
     cloudRequest<{ user: { balanceTokens: number } }>('/api/user/me')
       .then(d => setBalance(d.user.balanceTokens))
       .catch(() => {})
-    cloudRequest<{ keys: Array<{ id: string }> }>('/api/user/keys')
-      .then(d => setHasApiKey(d.keys.length > 0))
+    cloudRequest<{ keys: Array<{ id: string; status: string; name?: string }> }>('/api/user/keys')
+      .then(d => setHasApiKey(d.keys.some(k => k.status === 'active' && k.name !== '__playground')))
       .catch(() => {})
   }, [refresh, toast])
 

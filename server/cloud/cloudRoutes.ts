@@ -1,6 +1,7 @@
+import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { getCustomerSessionUser, getSessionUser } from '../auth.js';
-import { db, touchUserLastSeen, nowIso } from '../db.js';
+import { db, id, touchUserLastSeen, nowIso } from '../db.js';
 import {
   createCloudInstance, createCloudBilling, getCloudInstance, getUserCloudInstances,
   updateInstanceStatus, softDeleteInstance, logEvent, getInstanceEvents, getCloudBilling,
@@ -12,6 +13,33 @@ import {
 import { CLOUD_PLANS, type CloudPlanKey } from '../../shared/cloud.js';
 
 const TOKENATION_API_URL = process.env.TOKENATION_API_URL || 'https://tokenation.biz.id/v1';
+
+function hashApiKey(secret: string) {
+  return createHash('sha256').update(secret).digest('hex');
+}
+
+/**
+ * New API keys store only a SHA-256 hash, so older plaintext secrets may be
+ * missing. Reuse a stored secret when it exists; otherwise mint a fresh key
+ * for the agent and return its raw secret once for container env injection.
+ */
+function resolveDeployApiKey(userId: string): string {
+  const legacy = db
+    .prepare("SELECT secret FROM api_keys WHERE user_id = ? AND status = 'active' AND name != '__playground' AND secret IS NOT NULL AND secret != '' ORDER BY created_at DESC LIMIT 1")
+    .get(userId) as { secret?: string } | undefined;
+  if (legacy?.secret) return legacy.secret;
+
+  const secret = `sk-${randomBytes(32).toString('hex')}`;
+  const secretHash = hashApiKey(secret);
+  const prefix = `${secret.slice(0, 8)}…${secret.slice(-4)}`;
+  const createdAt = nowIso();
+  db.prepare(
+    `INSERT INTO api_keys
+      (id, user_id, name, prefix, secret_hash, secret, spend_limit_tokens, spent_tokens, status, created_at, last_used_at)
+     VALUES (?, ?, ?, ?, ?, NULL, NULL, 0, 'active', ?, NULL)`,
+  ).run(id('key'), userId, 'Hermes Agent', prefix, secretHash, createdAt);
+  return secret;
+}
 
 function requireCustomer(request: any, reply: any) {
   const user = getCustomerSessionUser(request);
@@ -59,12 +87,12 @@ export async function registerCloudRoutes(app: FastifyInstance) {
       return;
     }
 
-    const apiKeyRow = db.prepare("SELECT secret FROM api_keys WHERE user_id = ? AND status = 'active' LIMIT 1").get(user.id) as any;
-    const userApiKey = apiKeyRow?.secret || '';
-    if (!userApiKey) {
+    const hasActiveKey = db.prepare("SELECT 1 FROM api_keys WHERE user_id = ? AND status = 'active' AND name != '__playground' LIMIT 1").get(user.id);
+    if (!hasActiveKey) {
       reply.code(400).send({ error: 'Create an API key first before deploying a cloud instance' });
       return;
     }
+    const userApiKey = resolveDeployApiKey(user.id);
 
     const instance = createCloudInstance(user.id, plan, telegramBotToken, telegramUserId);
     createCloudBilling(instance.id, CLOUD_PLANS[plan].priceIdr);
