@@ -266,7 +266,17 @@ export function Billing() {
               >
                 <div className="method-info">
                   <span className="rpm-method-title">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
                       <rect x="3" y="3" width="7" height="7" rx="1" />
                       <rect x="14" y="3" width="7" height="7" rx="1" />
                       <rect x="3" y="14" width="7" height="7" rx="1" />
@@ -283,8 +293,19 @@ export function Billing() {
               </button>
             </div>
             <p className="topup-fee-note">
-              Payment provider fees are added by Poketo at checkout. Your wallet is credited in full
-              after the payment is confirmed.
+              Payment provider fees are added by Poketo at checkout. Your wallet is credited in full after the payment is confirmed.
+            </p>
+          </div>
+
+          <div className="topup-card-section">
+            <h2>Paket token</h2>
+            <p>
+              Kuota token khusus grup model. Pembelian lekas lewat halaman <a href="/paket">Paket Token</a>.
+            </p>
+            <p>
+              Paket Rp25.000, Rp50.000, atau Rp100.000 memberi kuota token untuk grup model
+              (DeepSeek Uncensored, DeepSeek, Claude, GLM, atau OpenAI). Kuota dipakai lebih dulu
+              sebelum saldo wallet.
             </p>
           </div>
 
@@ -294,11 +315,7 @@ export function Billing() {
             disabled={!gatewayEnabled || !isAmountValid || busy}
             onClick={() => void startPayment()}
           >
-            {busy
-              ? 'Creating payment…'
-              : !gatewayEnabled
-                ? 'Payment gateway not configured'
-                : `Pay ${isAmountValid ? formatRupiah(numAmount) : 'with Poketo'}`}
+            {busy ? 'Creating payment…' : !gatewayEnabled ? 'Payment gateway not configured' : `Pay ${isAmountValid ? formatRupiah(numAmount) : 'with Poketo'}`}
           </button>
         </section>
 
