@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const exec = promisify(execFile);
@@ -72,8 +72,12 @@ function writeHermesConfig(instanceId, meta) {
   const models = listed.length ? listed : [meta.model].filter(Boolean);
   const model = models.includes(meta.model) ? meta.model : (models[0] || '');
   const baseUrl = meta.api_base_url || '';
-  const yaml = `custom_providers:\n  - name: "Tokenation"\n    base_url: ${yamlString(baseUrl)}\n    key_env: "OPENAI_API_KEY"\n    api_mode: "chat_completions"\n    discover_models: false\n    models:\n${models.map((m) => `      - ${yamlString(m)}`).join('\n')}\nmodel:\n  default: ${yamlString(model)}\n  provider: "custom:tokenation"\n  base_url: ${yamlString(baseUrl)}\n  context_length: 1000000\n`;
-  writeFileSync(join(dir, 'config.yaml'), yaml, { mode: 0o644 });
+  const apiKey = meta.api_key || '';
+  const modelsBlock = models.length
+    ? `    discover_models: false\n    models:\n${models.map((m) => `      ${yamlString(m)}: {}`).join('\n')}\n`
+    : '    discover_models: true\n';
+  const yaml = `providers:\n  tokenation:\n    name: "Tokenation"\n    api: ${yamlString(baseUrl)}\n    api_key: ${yamlString(apiKey)}\n    transport: "chat_completions"\n${model ? `    default_model: ${yamlString(model)}\n` : ''}${modelsBlock}model:\n  default: ${yamlString(model)}\n  provider: "custom:tokenation"\n  base_url: ${yamlString(baseUrl)}\n  context_length: 1000000\n`;
+  writeFileSync(join(dir, 'config.yaml'), yaml, { mode: 0o600 });
   return model;
 }
 
@@ -105,8 +109,6 @@ const routes = {
       '--restart', 'unless-stopped',
       '--memory', limits.memory, '--cpus', String(limits.cpus),
       '-v', `${join(dir, 'data')}:/opt/data`,
-      '-e', `OPENAI_API_KEY=${api_key}`,
-      '-e', `OPENAI_BASE_URL=${api_base_url}`,
       '-e', `TELEGRAM_BOT_TOKEN=${telegram_bot_token || ''}`,
       '-e', `TELEGRAM_ALLOWED_USERS=${telegram_user_id || ''}`,
       '-e', `HERMES_UID=10000`,
@@ -133,6 +135,18 @@ const routes = {
     writeMeta(id, meta);
     try { await docker(['restart', `tc-${id}`]); } catch {}
     return { status: 200, body: { model: meta.model } };
+  },
+
+  'POST /instances/:id/config': async (req, id) => {
+    const meta = readMeta(id);
+    if (!meta) return { status: 404, body: { error: 'not found' } };
+    const body = await parseBody(req);
+    if (Array.isArray(body.models)) meta.models = body.models.filter((m) => typeof m === 'string' && m.trim());
+    if (typeof body.model === 'string' && body.model.trim()) meta.model = body.model.trim();
+    if (meta.models.length && !meta.models.includes(meta.model)) meta.model = meta.models[0];
+    meta.model = writeHermesConfig(id, meta);
+    writeMeta(id, meta);
+    return { status: 200, body: { model: meta.model, models: meta.models } };
   },
 
   'GET /instances/:id': async (_, id) => {
@@ -221,6 +235,26 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+async function migrateLegacyConfigs() {
+  if (!existsSync(INSTANCES_DIR)) return;
+  for (const id of readdirSync(INSTANCES_DIR)) {
+    try {
+      const meta = readMeta(id);
+      if (!meta || !meta.api_base_url) continue;
+      const configPath = join(INSTANCES_DIR, id, 'data', 'config.yaml');
+      const current = existsSync(configPath) ? readFileSync(configPath, 'utf8') : '';
+      if (current.includes('providers:') && current.includes('tokenation:')) continue;
+      meta.model = writeHermesConfig(id, meta);
+      writeMeta(id, meta);
+      try { await docker(['restart', `tc-${id}`]); } catch {}
+      console.log(`Migrated Hermes config for ${id}`);
+    } catch (e) {
+      console.error(`Config migration failed for ${id}:`, e.message);
+    }
+  }
+}
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Tokenation Cloud agent on :${PORT}`);
+  migrateLegacyConfigs();
 });

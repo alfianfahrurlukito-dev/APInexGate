@@ -9,7 +9,7 @@ import {
 import {
   agentCreateInstance, agentStartInstance, agentStopInstance,
   agentRestartInstance, agentDeleteInstance, agentGetInstance, agentGetLogs, agentHealth,
-  agentSetInstanceModel,
+  agentSetInstanceModel, agentSyncInstanceConfig,
 } from './agentClient.js';
 import { CLOUD_PLANS, type CloudPlanKey } from '../../shared/cloud.js';
 
@@ -78,6 +78,11 @@ export async function registerCloudRoutes(app: FastifyInstance) {
     const user = requireCustomer(request, reply);
     if (!user) return;
     const instances = getUserCloudInstances(user.id);
+    const models = activeCloudModels();
+    for (const instance of instances) {
+      if (instance.status === 'error') continue;
+      agentSyncInstanceConfig(instance.id, { model: instance.model || models[0], models }).catch(() => {});
+    }
     reply.send({ instances });
   });
 

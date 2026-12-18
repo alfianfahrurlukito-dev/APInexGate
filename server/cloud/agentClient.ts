@@ -44,6 +44,10 @@ export async function agentSetInstanceModel(instanceId: string, opts: { model: s
   return agentRequest('POST', `/instances/${instanceId}/model`, opts);
 }
 
+export async function agentSyncInstanceConfig(instanceId: string, opts: { model?: string; models: string[] }): Promise<any> {
+  return agentRequest('POST', `/instances/${instanceId}/config`, opts);
+}
+
 export async function agentStartInstance(instanceId: string): Promise<any> {
   return agentRequest('POST', `/instances/${instanceId}/start`);
 }

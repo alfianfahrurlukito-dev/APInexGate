@@ -299,8 +299,8 @@ function CloudDashboard() {
 
   useEffect(() => {
     const current = instances[0]
-    setSelectedModel(current?.model || '')
-  }, [instances])
+    setSelectedModel(current?.model || (models[0]?.id ?? ''))
+  }, [instances, models])
 
   async function loadDetail(id: string) {
     try {
@@ -396,7 +396,7 @@ function CloudDashboard() {
         </div>
       )}
 
-      {showDeploy && <DeployForm onDeployed={() => { setShowDeploy(false); refresh() }} toast={toast} balance={balance} hasApiKey={hasApiKey} />}
+      {showDeploy && <DeployForm onDeployed={() => { setShowDeploy(false); refresh() }} toast={toast} balance={balance} hasApiKey={hasApiKey} models={models} />}
 
       {activeInstance && !showDeploy && (
         <div className="cloud-dashboard">
@@ -508,10 +508,15 @@ function CloudDashboard() {
   )
 }
 
-function DeployForm({ onDeployed, toast, balance, hasApiKey }: { onDeployed: () => void; toast: (msg: string, tone?: 'success' | 'info' | 'error') => void; balance: number; hasApiKey: boolean }) {
+function DeployForm({ onDeployed, toast, balance, hasApiKey, models }: { onDeployed: () => void; toast: (msg: string, tone?: 'success' | 'info' | 'error') => void; balance: number; hasApiKey: boolean; models: Array<{ id: string; name: string; provider: string }> }) {
   const [botToken, setBotToken] = useState('')
   const [telegramUserId, setTelegramUserId] = useState('')
+  const [model, setModel] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!model && models.length > 0) setModel(models[0].id)
+  }, [models, model])
 
   const minBalanceTokens = 1_000_000
   const hasBalance = balance >= minBalanceTokens
@@ -538,6 +543,7 @@ function DeployForm({ onDeployed, toast, balance, hasApiKey }: { onDeployed: () 
           plan: 'starter',
           telegram_bot_token: botToken.trim(),
           telegram_user_id: telegramUserId.trim(),
+          ...(model ? { model } : {}),
         }),
       })
       toast('Agent deployed successfully!', 'success')
@@ -609,6 +615,22 @@ function DeployForm({ onDeployed, toast, balance, hasApiKey }: { onDeployed: () 
           value={telegramUserId}
           onChange={(e) => setTelegramUserId(e.target.value)}
         />
+      </label>
+
+      <label className="cloud-field">
+        <span>Model AI default <small>(bisa diganti nanti)</small></span>
+        <select
+          className="cloud-model-select cloud-field-select"
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          disabled={busy}
+        >
+          {models.length === 0 && <option value="">Model default</option>}
+          {models.map((m) => (
+            <option key={m.id} value={m.id}>{m.name} — {m.provider}</option>
+          ))}
+        </select>
+        <div className="cloud-model-hint">Model ini dipakai bot Telegram saat mulai chat. Ganti kapan saja lewat dashboard atau <code>/model</code>.</div>
       </label>
 
       <div className="cloud-deploy-summary">
