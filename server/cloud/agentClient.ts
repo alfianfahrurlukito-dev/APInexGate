@@ -25,6 +25,8 @@ export async function agentCreateInstance(instanceId: string, opts: {
   plan: string;
   apiBaseUrl: string;
   apiKey: string;
+  model?: string;
+  models?: string[];
 }): Promise<any> {
   return agentRequest('POST', '/instances', {
     instance_id: instanceId,
@@ -33,7 +35,13 @@ export async function agentCreateInstance(instanceId: string, opts: {
     plan: opts.plan,
     api_base_url: opts.apiBaseUrl,
     api_key: opts.apiKey,
+    model: opts.model,
+    models: opts.models,
   });
+}
+
+export async function agentSetInstanceModel(instanceId: string, opts: { model: string; models: string[] }): Promise<any> {
+  return agentRequest('POST', `/instances/${instanceId}/model`, opts);
 }
 
 export async function agentStartInstance(instanceId: string): Promise<any> {

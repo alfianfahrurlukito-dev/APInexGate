@@ -272,6 +272,36 @@
   color: var(--text);
 }
 
+.cloud-model-row {
+  align-items: center;
+}
+
+.cloud-model-control {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.cloud-model-select {
+  flex: 1;
+  min-width: 180px;
+  max-width: 340px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg, #fff);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.cloud-model-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: -0.15rem;
+}
+
 .cloud-warning {
   color: #b45309;
   font-weight: 500;

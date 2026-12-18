@@ -20,7 +20,8 @@ export interface CloudInstance {
   status: CloudInstanceStatus;
   telegram_bot_token: string;
   telegram_user_id: string;
-  container_name: string;
+  container_name: string
+  model: string;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

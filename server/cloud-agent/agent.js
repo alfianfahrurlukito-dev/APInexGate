@@ -57,6 +57,26 @@ function planLimits(plan) {
   return { memory: '512m', cpus: '0.5' };
 }
 
+function yamlString(value) {
+  return JSON.stringify(String(value));
+}
+
+/**
+ * Write Hermes config.yaml so the custom Tokenation provider exposes every
+ * allowed model to Telegram (/model) and picks the chosen default.
+ */
+function writeHermesConfig(instanceId, meta) {
+  const dir = join(INSTANCES_DIR, instanceId, 'data');
+  mkdirSync(dir, { recursive: true });
+  const listed = Array.isArray(meta.models) ? meta.models.filter((m) => typeof m === 'string' && m.trim()) : [];
+  const models = listed.length ? listed : [meta.model].filter(Boolean);
+  const model = models.includes(meta.model) ? meta.model : (models[0] || '');
+  const baseUrl = meta.api_base_url || '';
+  const yaml = `custom_providers:\n  - name: "Tokenation"\n    base_url: ${yamlString(baseUrl)}\n    key_env: "OPENAI_API_KEY"\n    api_mode: "chat_completions"\n    discover_models: false\n    models:\n${models.map((m) => `      - ${yamlString(m)}`).join('\n')}\nmodel:\n  default: ${yamlString(model)}\n  provider: "custom:tokenation"\n  base_url: ${yamlString(baseUrl)}\n  context_length: 1000000\n`;
+  writeFileSync(join(dir, 'config.yaml'), yaml, { mode: 0o644 });
+  return model;
+}
+
 const routes = {
   'GET /health': async () => ({ status: 200, body: { ok: true } }),
 
@@ -66,13 +86,16 @@ const routes = {
   },
 
   'POST /instances': async (req) => {
-    const { instance_id, telegram_bot_token, telegram_user_id, plan, api_base_url, api_key } = await parseBody(req);
+    const { instance_id, telegram_bot_token, telegram_user_id, plan, api_base_url, api_key, model, models } = await parseBody(req);
     if (!instance_id || !api_base_url || !api_key) return { status: 400, body: { error: 'instance_id, api_base_url, api_key required' } };
 
     if (readMeta(instance_id)) return { status: 409, body: { error: 'instance already exists' } };
 
     const dir = join(INSTANCES_DIR, instance_id);
     mkdirSync(join(dir, 'data'), { recursive: true });
+
+    const meta = { instance_id, plan: plan || 'starter', api_base_url, api_key, telegram_bot_token: telegram_bot_token || '', telegram_user_id: telegram_user_id || '', models: Array.isArray(models) ? models : [], model: model || '', status: 'running', container_name: `tc-${instance_id}`, created_at: new Date().toISOString() };
+    meta.model = writeHermesConfig(instance_id, meta);
 
     const limits = planLimits(plan || 'starter');
     const name = `tc-${instance_id}`;
@@ -93,9 +116,23 @@ const routes = {
       'gateway', 'run',
     ]);
 
-    const meta = { instance_id, plan: plan || 'starter', api_base_url, api_key, telegram_bot_token: telegram_bot_token || '', telegram_user_id: telegram_user_id || '', status: 'running', container_name: name, created_at: new Date().toISOString() };
     writeMeta(instance_id, meta);
     return { status: 201, body: meta };
+  },
+
+  'POST /instances/:id/model': async (req, id) => {
+    const meta = readMeta(id);
+    if (!meta) return { status: 404, body: { error: 'not found' } };
+    const body = await parseBody(req);
+    const model = typeof body.model === 'string' ? body.model.trim() : '';
+    const models = Array.isArray(body.models) ? body.models.filter((m) => typeof m === 'string' && m.trim()) : (meta.models || []);
+    if (!model || (models.length && !models.includes(model))) return { status: 400, body: { error: 'invalid model' } };
+    meta.models = models;
+    meta.model = model;
+    meta.model = writeHermesConfig(id, meta);
+    writeMeta(id, meta);
+    try { await docker(['restart', `tc-${id}`]); } catch {}
+    return { status: 200, body: { model: meta.model } };
   },
 
   'GET /instances/:id': async (_, id) => {

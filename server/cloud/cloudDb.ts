@@ -11,6 +11,7 @@ const createTables = db.transaction(() => {
       telegram_bot_token TEXT NOT NULL DEFAULT '',
       telegram_user_id TEXT NOT NULL DEFAULT '',
       container_name TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       deleted_at TEXT,
@@ -44,7 +45,14 @@ const createTables = db.transaction(() => {
 
 createTables();
 
-export function createCloudInstance(userId: string, plan: CloudPlanKey, telegramBotToken: string, telegramUserId: string): CloudInstance {
+try {
+  const cols = db.prepare("PRAGMA table_info(cloud_instances)").all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === 'model')) {
+    db.exec("ALTER TABLE cloud_instances ADD COLUMN model TEXT NOT NULL DEFAULT ''");
+  }
+} catch {}
+
+export function createCloudInstance(userId: string, plan: CloudPlanKey, telegramBotToken: string, telegramUserId: string, model = ''): CloudInstance {
   const instanceId = id('ci');
   const containerName = `tc-${instanceId}`;
   const now = nowIso();
@@ -56,16 +64,17 @@ export function createCloudInstance(userId: string, plan: CloudPlanKey, telegram
     telegram_bot_token: telegramBotToken,
     telegram_user_id: telegramUserId,
     container_name: containerName,
+    model,
     created_at: now,
     updated_at: now,
     deleted_at: null,
     last_error: null,
   };
 
-  db.prepare(`INSERT INTO cloud_instances (id, user_id, plan, status, telegram_bot_token, telegram_user_id, container_name, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  db.prepare(`INSERT INTO cloud_instances (id, user_id, plan, status, telegram_bot_token, telegram_user_id, container_name, model, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     instance.id, instance.user_id, instance.plan, instance.status,
-    instance.telegram_bot_token, instance.telegram_user_id, instance.container_name,
+    instance.telegram_bot_token, instance.telegram_user_id, instance.container_name, instance.model,
     instance.created_at, instance.updated_at
   );
 
@@ -98,6 +107,11 @@ export function getCloudInstance(instanceId: string): CloudInstance | null {
 
 export function getUserCloudInstances(userId: string): CloudInstance[] {
   return db.prepare('SELECT * FROM cloud_instances WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC').all(userId) as CloudInstance[];
+}
+
+export function updateInstanceModel(instanceId: string, model: string): void {
+  db.prepare('UPDATE cloud_instances SET model = ?, updated_at = ? WHERE id = ?')
+    .run(model, nowIso(), instanceId);
 }
 
 export function updateInstanceStatus(instanceId: string, status: CloudInstanceStatus, error?: string): void {

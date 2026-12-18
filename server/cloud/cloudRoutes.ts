@@ -4,11 +4,12 @@ import { getCustomerSessionUser, getSessionUser } from '../auth.js';
 import { db, id, touchUserLastSeen, nowIso } from '../db.js';
 import {
   createCloudInstance, createCloudBilling, getCloudInstance, getUserCloudInstances,
-  updateInstanceStatus, softDeleteInstance, logEvent, getInstanceEvents, getCloudBilling,
+  updateInstanceStatus, updateInstanceModel, softDeleteInstance, logEvent, getInstanceEvents, getCloudBilling,
 } from './cloudDb.js';
 import {
   agentCreateInstance, agentStartInstance, agentStopInstance,
   agentRestartInstance, agentDeleteInstance, agentGetInstance, agentGetLogs, agentHealth,
+  agentSetInstanceModel,
 } from './agentClient.js';
 import { CLOUD_PLANS, type CloudPlanKey } from '../../shared/cloud.js';
 
@@ -39,6 +40,19 @@ function resolveDeployApiKey(userId: string): string {
      VALUES (?, ?, ?, ?, ?, NULL, NULL, 0, 'active', ?, NULL)`,
   ).run(id('key'), userId, 'Hermes Agent', prefix, secretHash, createdAt);
   return secret;
+}
+
+function activeCloudModels(limit = 24): string[] {
+  const rows = db
+    .prepare(
+      `SELECT id FROM model_catalog
+       WHERE status = 'active'
+       ORDER BY COALESCE(sort_order, 0) ASC, name ASC
+       LIMIT ?`,
+    )
+    .all(limit) as Array<{ id: string }>;
+  const ids = rows.map((row) => row.id);
+  return ids.length ? ids : ['free/glm-5.3-flash', 'gpt-5.6-terra'];
 }
 
 function requireCustomer(request: any, reply: any) {
@@ -94,7 +108,15 @@ export async function registerCloudRoutes(app: FastifyInstance) {
     }
     const userApiKey = resolveDeployApiKey(user.id);
 
-    const instance = createCloudInstance(user.id, plan, telegramBotToken, telegramUserId);
+    const models = activeCloudModels();
+    const requestedModel = typeof body?.model === 'string' ? body.model.trim() : '';
+    if (requestedModel && !models.includes(requestedModel)) {
+      reply.code(400).send({ error: 'Invalid model' });
+      return;
+    }
+    const model = requestedModel || models[0];
+
+    const instance = createCloudInstance(user.id, plan, telegramBotToken, telegramUserId, model);
     createCloudBilling(instance.id, CLOUD_PLANS[plan].priceIdr);
 
     try {
@@ -104,9 +126,11 @@ export async function registerCloudRoutes(app: FastifyInstance) {
         plan,
         apiBaseUrl: TOKENATION_API_URL,
         apiKey: userApiKey,
+        model,
+        models,
       });
       updateInstanceStatus(instance.id, 'running');
-      logEvent(instance.id, 'deployed', 'Hermes agent container started');
+      logEvent(instance.id, 'deployed', `Hermes agent container started with model ${model}`);
     } catch (err: any) {
       updateInstanceStatus(instance.id, 'error', err.message);
       logEvent(instance.id, 'deploy_failed', err.message);
@@ -128,6 +152,32 @@ export async function registerCloudRoutes(app: FastifyInstance) {
     const billing = getCloudBilling(instanceId);
     const events = getInstanceEvents(instanceId);
     reply.send({ instance, billing, events });
+  });
+
+  app.post('/api/user/cloud/instances/:id/model', async (request, reply) => {
+    const user = requireCustomer(request, reply);
+    if (!user) return;
+    const { id: instanceId } = request.params as any;
+    const instance = getCloudInstance(instanceId);
+    if (!instance || instance.user_id !== user.id) {
+      reply.code(404).send({ error: 'Not found' });
+      return;
+    }
+    const body = request.body as any;
+    const model = typeof body?.model === 'string' ? body.model.trim() : '';
+    const models = activeCloudModels();
+    if (!model || !models.includes(model)) {
+      reply.code(400).send({ error: 'Invalid model' });
+      return;
+    }
+    try {
+      await agentSetInstanceModel(instanceId, { model, models });
+      updateInstanceModel(instanceId, model);
+      logEvent(instanceId, 'model_changed', `Model changed to ${model}`);
+      reply.send({ instance: getCloudInstance(instanceId) });
+    } catch (err: any) {
+      reply.code(502).send({ error: err.message });
+    }
   });
 
   app.post('/api/user/cloud/instances/:id/start', async (request, reply) => {

@@ -13,6 +13,7 @@ interface CloudInstance {
   telegram_bot_token: string
   telegram_user_id: string
   container_name: string
+  model: string
   created_at: string
   updated_at: string
   deleted_at: string | null
@@ -274,6 +275,9 @@ function CloudDashboard() {
   const [busy, setBusy] = useState(false)
   const [balance, setBalance] = useState(0)
   const [hasApiKey, setHasApiKey] = useState(false)
+  const [models, setModels] = useState<Array<{ id: string; name: string; provider: string }>>([])
+  const [selectedModel, setSelectedModel] = useState('')
+  const [savingModel, setSavingModel] = useState(false)
 
   const refresh = useCallback(async () => {
     const data = await cloudRequest<{ instances: CloudInstance[] }>('/api/user/cloud/instances')
@@ -288,7 +292,15 @@ function CloudDashboard() {
     cloudRequest<{ keys: Array<{ id: string; status: string; name?: string }> }>('/api/user/keys')
       .then(d => setHasApiKey(d.keys.some(k => k.status === 'active' && k.name !== '__playground')))
       .catch(() => {})
+    cloudRequest<{ models: Array<{ id: string; name: string; provider: string }> }>('/api/user/models')
+      .then(d => setModels(d.models || []))
+      .catch(() => {})
   }, [refresh, toast])
+
+  useEffect(() => {
+    const current = instances[0]
+    setSelectedModel(current?.model || '')
+  }, [instances])
 
   async function loadDetail(id: string) {
     try {
@@ -320,6 +332,24 @@ function CloudDashboard() {
       toast(e.message, 'error')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function saveModel(id: string) {
+    if (!selectedModel) return
+    setSavingModel(true)
+    try {
+      await cloudRequest(`/api/user/cloud/instances/${id}/model`, {
+        method: 'POST',
+        body: JSON.stringify({ model: selectedModel }),
+      })
+      toast('Model AI disimpan, agent restart', 'success')
+      await loadDetail(id)
+      await refresh()
+    } catch (e: any) {
+      toast(e.message, 'error')
+    } finally {
+      setSavingModel(false)
     }
   }
 
@@ -396,6 +426,33 @@ function CloudDashboard() {
                 <span className="cloud-detail-label">Plan</span>
                 <span className="cloud-detail-value">{activeInstance.plan} — Rp29,000/bulan</span>
               </div>
+              <div className="cloud-detail-row cloud-model-row">
+                <span className="cloud-detail-label">Model AI</span>
+                <div className="cloud-model-control">
+                  <select
+                    className="cloud-model-select"
+                    value={selectedModel}
+                    onChange={(e) => setSelectedModel(e.target.value)}
+                    disabled={busy || savingModel}
+                  >
+                    {!selectedModel && <option value="">Pilih model…</option>}
+                    {selectedModel && !models.some((m) => m.id === selectedModel) && (
+                      <option value={selectedModel}>{selectedModel}</option>
+                    )}
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name} — {m.provider}</option>
+                    ))}
+                  </select>
+                  <button
+                    className="btn btn-sm btn-primary"
+                    disabled={busy || savingModel || !selectedModel || selectedModel === activeInstance.model}
+                    onClick={() => saveModel(activeInstance.id)}
+                  >
+                    {savingModel ? 'Menyimpan...' : 'Simpan'}
+                  </button>
+                </div>
+              </div>
+              <p className="cloud-model-hint">Model ini jadi default untuk chat baru di Telegram. Ketik <code>/model</code> di bot untuk ganti model per sesi.</p>
               <div className="cloud-detail-row">
                 <span className="cloud-detail-label">Created</span>
                 <span className="cloud-detail-value">{new Date(activeInstance.created_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</span>
