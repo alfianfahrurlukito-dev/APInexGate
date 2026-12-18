@@ -27,6 +27,7 @@ import {
   tryReserveTokens,
 } from './tokenReservations.js'
 import { maybeNotifyUserLowBalance } from './userBalanceAlerts.js'
+import { hasActivePackageQuota, packageGroupKeyForModel } from './tokenPackages.js'
 import {
   consumeFreeTierTokens,
   freeTierExhaustedMessage,
@@ -502,7 +503,9 @@ function recordUsage(input: {
       const charge = isFreeMeteredModel(input.modelId)
         ? chargeTokens(input.inputTokens, input.outputTokens, weight)
         : Math.max(0, input.costTokens)
-      settleReservation(input.reservationId, charge)
+      settleReservation(input.reservationId, charge, {
+        rawTokens: input.inputTokens + input.outputTokens,
+      })
       // Hold already debited spendable balance; check after settle/refund.
       maybeNotifyUserLowBalance(input.userId)
     } else {
@@ -1847,6 +1850,9 @@ async function proxyModelRequest(input: {
   }
 
   const freeModel = model.provider.trim().toLowerCase() === 'free'
+  // Group token packages are spent before the wallet for their model group.
+  const packageGroupKey = freeModel ? null : packageGroupKeyForModel(model)
+  const hasPackageQuota = packageGroupKey ? hasActivePackageQuota(auth.user.id, packageGroupKey) : false
   const limited = enforceGatewayRateLimit(request, reply, auth, sendError, {
     keyLimit: RL.gatewayKey.limit,
     keyWindowMs: RL.gatewayKey.windowMs,
@@ -1883,11 +1889,12 @@ async function proxyModelRequest(input: {
     }
   }
 
-  if (!freeModel && auth.user.balance_tokens <= 0) {
+  if (!freeModel && !hasPackageQuota && auth.user.balance_tokens <= 0) {
     return sendError(402, 'Insufficient balance', 'billing_error')
   }
   if (
     !freeModel &&
+    !hasPackageQuota &&
     auth.key.spend_limit_tokens !== null &&
     auth.key.spent_tokens + (auth.key.reserved_tokens || 0) >= auth.key.spend_limit_tokens
   ) {
@@ -2019,6 +2026,8 @@ async function proxyModelRequest(input: {
     signal: clientAbortController.signal,
     freeModel,
     estimatedFreeTokens: freeModel ? reservationEstimate.costTokens : undefined,
+    packageGroupKey,
+    packageTokenEstimate: freeModel ? undefined : rawReservation.costTokens,
   })
   if (!reservation.ok) {
     request.raw.off('close', onClientClose)
@@ -2982,6 +2991,8 @@ async function proxyDecisionRequest(input: {
   if (inputLimitError) return sendError(400, inputLimitError, 'invalid_request_error')
 
   const freeModel = model.provider.trim().toLowerCase() === 'free' || model.id.startsWith('free/')
+  const packageGroupKey = freeModel ? null : packageGroupKeyForModel(model)
+  const hasPackageQuota = packageGroupKey ? hasActivePackageQuota(auth.user.id, packageGroupKey) : false
   const limited = enforceGatewayRateLimit(request, reply, auth, sendError, {
     keyLimit: RL.gatewayKey.limit,
     keyWindowMs: RL.gatewayKey.windowMs,
@@ -2996,10 +3007,11 @@ async function proxyDecisionRequest(input: {
       return sendError(402, freeTierExhaustedMessage(access), 'billing_error')
     }
   } else {
-    if (auth.user.balance_tokens <= 0) {
+    if (!hasPackageQuota && auth.user.balance_tokens <= 0) {
       return sendError(402, 'Insufficient balance', 'billing_error')
     }
     if (
+      !hasPackageQuota &&
       auth.key.spend_limit_tokens !== null &&
       auth.key.spent_tokens + (auth.key.reserved_tokens || 0) >= auth.key.spend_limit_tokens
     ) {
@@ -3067,6 +3079,8 @@ async function proxyDecisionRequest(input: {
     signal: clientAbortController.signal,
     freeModel,
     estimatedFreeTokens: freeModel ? reservationEstimate.costTokens : undefined,
+    packageGroupKey,
+    packageTokenEstimate: freeModel ? undefined : rawReservation.costTokens,
   })
   if (!reservation.ok) {
     request.raw.off('close', onClientClose)

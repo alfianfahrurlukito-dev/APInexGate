@@ -119,6 +119,13 @@ export const userApi = {
     return request<CustomerUsageResponse>(`/api/user/usage${qs ? `?${qs}` : ''}`)
   },
 
+  tokenPackages: () => request<{ packages: UserTokenPackage[] }>('/api/user/packages'),
+  purchaseTokenPackage: (body: { groupKey: string; tierKey: string }) =>
+    request<{ ok: boolean; package: UserTokenPackage; packages: UserTokenPackage[] }>(
+      '/api/user/packages/purchase',
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
+
   billingConfig: () => request<BillingConfig>('/api/user/billing/config'),
   billingPayments: () => request<{ payments: BillingPayment[] }>('/api/user/billing/payments'),
   poketoPayments: () => request<{ payments: PoketoPayment[] }>('/api/user/billing/poketo'),
@@ -359,6 +366,21 @@ export type CustomerStats = {
     createdAt: string
     keyPrefix: string | null
   }>
+}
+
+export type UserTokenPackage = {
+  id: string
+  groupKey: string
+  groupTitle: string
+  packageLabel: string
+  tierKey: string
+  amountIdr: number
+  tokenQuota: number
+  tokensUsed: number
+  tokensReserved: number
+  remaining: number
+  status: 'active' | 'depleted'
+  createdAt: string
 }
 
 export type BillingConfig = {

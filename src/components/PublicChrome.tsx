@@ -17,6 +17,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
       <header className="pub-topbar">
         {item('/', <><img src="/brand/mark.png" alt="" width={28} height={28} /><strong><BrandName /></strong></>, 'pub-brand')}
         <nav className="pub-nav" aria-label="Public">
+          {item('/paket', 'Paket Token')}
           {onPricing ? null : item('/pricing', 'Pricing')}
           {item('/models', 'Models')}
           {item('/docs', 'Documentation')}

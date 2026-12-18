@@ -130,6 +130,7 @@ import {
 } from './promoBonus.js'
 import { registerGatewayRoutes } from './gateway.js'
 import { registerCloudRoutes } from './cloud/cloudRoutes.js'
+import { listUserTokenPackages, purchaseTokenPackage } from './tokenPackages.js'
 
 import {
   buildGoogleAuthorizeUrl,
@@ -495,6 +496,7 @@ export async function registerRoutes(app: FastifyInstance) {
     const pages: Array<{ path: string; priority: string; freq: string }> = [
       { path: '/', priority: '1.0', freq: 'weekly' },
       { path: '/pricing', priority: '0.9', freq: 'weekly' },
+      { path: '/paket', priority: '0.9', freq: 'weekly' },
       { path: '/models', priority: '0.9', freq: 'daily' },
       { path: '/docs', priority: '0.8', freq: 'weekly' },
       { path: '/docs/auth', priority: '0.7', freq: 'monthly' },
@@ -1818,6 +1820,36 @@ export async function registerRoutes(app: FastifyInstance) {
     }
   }
   app.get('/api/user/subscriptions/payment-status', handleTokenPaymentStatus)
+
+  app.get('/api/user/packages', async (request, reply) => {
+    const user = requireCustomer(request, reply)
+    if (!user) return
+    return { packages: listUserTokenPackages(user.id) }
+  })
+
+  app.post<{ Body: { groupKey?: string; tierKey?: string } }>(
+    '/api/user/packages/purchase',
+    async (request, reply) => {
+      const user = requireCustomer(request, reply)
+      if (!user) return
+      try {
+        const pkg = purchaseTokenPackage({
+          userId: user.id,
+          groupKey: String(request.body?.groupKey ?? '').trim(),
+          tierKey: String(request.body?.tierKey ?? '').trim(),
+        })
+        return { ok: true, package: pkg, packages: listUserTokenPackages(user.id) }
+      } catch (reason) {
+        const status =
+          reason && typeof reason === 'object' && 'status' in reason
+            ? Number((reason as { status?: number }).status) || 400
+            : 400
+        return reply
+          .code(status)
+          .send({ error: reason instanceof Error ? reason.message : 'Could not buy package' })
+      }
+    },
+  )
 
   app.get('/api/user/billing/config', async (request, reply) => {
     const user = requireCustomer(request, reply)

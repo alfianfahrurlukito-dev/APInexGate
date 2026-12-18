@@ -12,6 +12,7 @@ import { Billing } from './pages/Billing'
 import { Dashboard } from './pages/Dashboard'
 import { Landing } from './pages/Landing'
 import { PricingPage } from './pages/Pricing'
+import { TokenPackages } from './pages/TokenPackages'
 import { StatusPage } from './pages/Status'
 
 
@@ -87,6 +88,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/paket" element={<TokenPackages />} />
           <Route path="/login" element={<UserAuth variant="page" initialMode="login" />} />
           <Route path="/register" element={<UserAuth variant="page" initialMode="register" />} />
           <Route path="/ref" element={<ReferralLandingRedirect />} />

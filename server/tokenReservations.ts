@@ -6,6 +6,11 @@ import {
   settleFreeTierReservation,
   tryReserveFreeTierTokens,
 } from './subscriptions.js'
+import {
+  releasePackageReservation,
+  reserveTokenPackageForRequest,
+  settlePackageReservation,
+} from './tokenPackages.js'
 
 /** Default max output when client omits max_tokens / max_output_tokens. */
 const DEFAULT_MAX_OUTPUT_TOKENS = 4_096
@@ -30,6 +35,8 @@ export type TokenReservationRow = {
   charged_tokens: number
   status: 'open' | 'settled' | 'released' | 'expired'
   is_free_model?: number
+  is_package_model?: number
+  package_id?: string | null
   free_hold_type?: string | null
   free_target_id?: string | null
   free_period_key?: string | null
@@ -52,6 +59,12 @@ export type TokenReservationRow = {
   }
   if (!cols.some((c) => c.name === 'free_period_key')) {
     db.exec('ALTER TABLE token_reservations ADD COLUMN free_period_key TEXT')
+  }
+  if (!cols.some((c) => c.name === 'is_package_model')) {
+    db.exec('ALTER TABLE token_reservations ADD COLUMN is_package_model INTEGER NOT NULL DEFAULT 0')
+  }
+  if (!cols.some((c) => c.name === 'package_id')) {
+    db.exec('ALTER TABLE token_reservations ADD COLUMN package_id TEXT')
   }
 }
 
@@ -119,7 +132,7 @@ export function getOpenReservedTokensForUser(userId: string): number {
     .prepare(
       `SELECT COALESCE(SUM(reserved_tokens - charged_tokens), 0) AS n
        FROM token_reservations
-       WHERE user_id = ? AND status = 'open'`,
+       WHERE user_id = ? AND status = 'open' AND COALESCE(is_package_model, 0) = 0`,
     )
     .get(userId) as { n: number }
   return Math.max(0, Number(row?.n ?? 0))
@@ -130,7 +143,7 @@ export function getOpenReservedTokensForKey(apiKeyId: string): number {
     .prepare(
       `SELECT COALESCE(SUM(reserved_tokens - charged_tokens), 0) AS n
        FROM token_reservations
-       WHERE api_key_id = ? AND status = 'open'`,
+       WHERE api_key_id = ? AND status = 'open' AND COALESCE(is_package_model, 0) = 0`,
     )
     .get(apiKeyId) as { n: number }
   return Math.max(0, Number(row?.n ?? 0))
@@ -150,6 +163,10 @@ export function tryReserveTokens(input: {
   signal?: AbortSignal
   freeModel?: boolean
   estimatedFreeTokens?: number
+  /** Paid model group with an active token package; quota is spent before the wallet. */
+  packageGroupKey?: string | null
+  /** Raw-token (input + output) pre-auth estimate for the package quota. */
+  packageTokenEstimate?: number
 }): { ok: true; reservationId: string; reservedTokens: number } | { ok: false; error: string; status: number } {
   if (input.freeModel) {
     const reservationId = id('tres')
@@ -205,6 +222,46 @@ export function tryReserveTokens(input: {
   if (input.signal?.aborted) {
     return { ok: false, error: 'Request aborted', status: 402 }
   }
+
+  // Group token package first: hold raw tokens from the user's package quota.
+  if (
+    !input.freeModel &&
+    input.packageGroupKey &&
+    Number(input.packageTokenEstimate) > 0
+  ) {
+    const expiresAt = new Date(Date.now() + RESERVATION_TTL_MS).toISOString()
+    const packageReservation = reserveTokenPackageForRequest({
+      userId: input.userId,
+      apiKeyId: input.apiKeyId,
+      modelId: input.modelId,
+      path: input.path,
+      groupKey: input.packageGroupKey,
+      estimate: Number(input.packageTokenEstimate) || 0,
+      expiresAt,
+    })
+    if (packageReservation) {
+      if (input.signal) {
+        const reservationId = packageReservation.reservationId
+        const onAbort = () => {
+          try {
+            releaseReservation(reservationId)
+          } catch {
+            /* ignore */
+          }
+        }
+        input.signal.addEventListener('abort', onAbort, { once: true })
+        reservationAbortCleanups.set(reservationId, () => {
+          input.signal?.removeEventListener('abort', onAbort)
+        })
+      }
+      return {
+        ok: true as const,
+        reservationId: packageReservation.reservationId,
+        reservedTokens: packageReservation.held,
+      }
+    }
+  }
+
   const amount = Math.max(0, Math.floor(Number(input.amount) || 0))
   if (amount <= 0) {
     // Zero-cost paths still get a reservation row for uniform settle/release.
@@ -375,6 +432,7 @@ function loadOpenReservation(reservationId: string): TokenReservationRow | null 
 export function settleReservation(
   reservationId: string,
   chargedTokens: number,
+  options?: { rawTokens?: number },
 ): { ok: boolean; charged: number; refunded: number } {
   const charge = Math.max(0, Math.floor(Number(chargedTokens) || 0))
   return db.transaction(() => {
@@ -420,6 +478,35 @@ export function settleReservation(
       }
 
       return { ok: true, charged: charge, refunded: Math.max(0, row.reserved_tokens - charge) }
+    }
+
+    if (row.is_package_model) {
+      const actual = Math.max(0, Math.floor(Number(options?.rawTokens ?? charge) || 0))
+      settlePackageReservation({
+        packageId: row.package_id || '',
+        userId: row.user_id,
+        held: reserved,
+        actualTokens: actual,
+        overflowCostTokens: Math.max(0, charge),
+        restrictedCreditsAllowed: row.restricted_credits_allowed !== 0,
+      })
+
+      db.prepare(
+        `UPDATE token_reservations
+         SET status = 'settled',
+             charged_tokens = ?,
+             updated_at = ?,
+             settled_at = ?
+         WHERE id = ? AND status = 'open'`,
+      ).run(actual, updatedAt, updatedAt, reservationId)
+
+      const cleanup = reservationAbortCleanups.get(reservationId)
+      if (cleanup) {
+        reservationAbortCleanups.delete(reservationId)
+        try { cleanup() } catch { /* ignore */ }
+      }
+
+      return { ok: true, charged: actual, refunded: Math.max(0, reserved - actual) }
     }
     const applied = Math.min(charge, reserved)
     const refund = Math.max(0, reserved - applied)
@@ -530,6 +617,27 @@ export function releaseReservation(reservationId: string): { ok: boolean; refund
 
       return { ok: true, refunded: Math.max(0, row.reserved_tokens) }
     }
+
+    if (row.is_package_model) {
+      releasePackageReservation(row.package_id || '', row.reserved_tokens)
+
+      db.prepare(
+        `UPDATE token_reservations
+         SET status = 'released',
+             charged_tokens = 0,
+             updated_at = ?,
+             settled_at = ?
+         WHERE id = ? AND status = 'open'`,
+      ).run(updatedAt, updatedAt, reservationId)
+
+      const cleanup = reservationAbortCleanups.get(reservationId)
+      if (cleanup) {
+        reservationAbortCleanups.delete(reservationId)
+        try { cleanup() } catch { /* ignore */ }
+      }
+
+      return { ok: true, refunded: Math.max(0, row.reserved_tokens) }
+    }
     const restrictedReserved = Math.max(0, row.reserved_restricted_tokens || 0)
 
     if (reserved > 0) {
@@ -592,6 +700,18 @@ export function expireOpenReservations(now = new Date()): number {
         const reserved = Math.max(0, full.reserved_tokens)
         const restrictedReserved = Math.max(0, full.reserved_restricted_tokens || 0)
         const updatedAt = nowIso()
+        if (full.is_package_model) {
+          releasePackageReservation(full.package_id || '', reserved)
+          db.prepare(
+            `UPDATE token_reservations
+             SET status = 'expired',
+                 charged_tokens = 0,
+                 updated_at = ?,
+                 settled_at = ?
+             WHERE id = ? AND status = 'open'`,
+          ).run(updatedAt, updatedAt, row.id)
+          return true
+        }
         if (reserved > 0) {
           db.prepare(
             `UPDATE users

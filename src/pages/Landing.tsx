@@ -1135,6 +1135,7 @@ function LandingFooter() {
         <div className="lp-footer-col">
           <span>Produk</span>
           <a href="/models">Model</a>
+          <a href="/paket">Paket Token</a>
           <a href="/cloud">AI Agent</a>
           <a href="/pricing">Harga</a>
           <a href="/status">Status</a>
@@ -1276,6 +1277,7 @@ export function Landing() {
           </a>
           <nav className="lp-nav" aria-label="Navigasi utama">
             <a href="/models">Model</a>
+            <a href="/paket">Paket Token</a>
             <a href="#ai-agent">AI Agent</a>
             <a href="#harga">Harga</a>
             <a href="/docs">Dokumentasi</a>

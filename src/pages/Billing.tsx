@@ -85,7 +85,15 @@ export function Billing() {
       .then((billingConfig) => {
         if (cancelled) return
         setConfig(billingConfig)
-        if (billingConfig.presetsIdr?.[0]) setAmount(String(billingConfig.presetsIdr[0]))
+        const preset = billingConfig.presetsIdr?.[0]
+        const requested = Number(new URLSearchParams(window.location.search).get('amount'))
+        const min = billingConfig.minTopupIdr ?? FALLBACK_MIN_IDR
+        const max = billingConfig.maxTopupIdr ?? FALLBACK_MAX_IDR
+        if (Number.isInteger(requested) && requested >= min && requested <= max) {
+          setAmount(String(requested))
+        } else if (preset) {
+          setAmount(String(preset))
+        }
       })
       .catch((reason) => {
         toast(reason instanceof Error ? reason.message : 'Could not load billing', 'error')
