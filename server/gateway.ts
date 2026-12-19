@@ -15,6 +15,14 @@ import { consumeRateLimit, rateLimitKey, RL, setRateLimitHeaders } from './rateL
 import { getAccountRpm } from './rpmPlans.js'
 import { acquireDispatchSlot, releaseDispatchSlot } from './dispatchQueue.js'
 import { chargeTokens, chargeUsdMicros, usdFromTokens } from '../shared/billing.js'
+import {
+  TTS_MAX_CHARS,
+  imageUnitPriceWalletMicros,
+  retailWalletMicrosFromUpstreamCost,
+  sttPriceWalletMicros,
+  sttReservationWalletMicros,
+  ttsPriceWalletMicros,
+} from '../shared/mediaPricing.js'
 import { applySettledPromoCost, discountedTokenCost, promoBillingPlan } from './promoEvents.js'
 import { playgroundSessionUser, stripPlaygroundTools } from './playgroundAuth.js'
 import { debitApiTokens } from './restrictedCredits.js'
@@ -2516,6 +2524,554 @@ function rpmPayload(auth: AuthOk) {
   }
 }
 
+const MEDIA_ROUTE_OPTIONS = { bodyLimit: 50 * 1024 * 1024 }
+
+function upstreamUsageCostTokens(data: Record<string, unknown>): number {
+  const usage = data.usage && typeof data.usage === 'object' ? (data.usage as Record<string, unknown>) : null
+  for (const candidate of [usage?.cost_tokens, data.cost_tokens]) {
+    const value = Number(candidate)
+    if (Number.isFinite(value) && value > 0) return Math.floor(value)
+  }
+  return 0
+}
+
+function extractMultipartField(body: Buffer, fieldName: string): string | null {
+  const needle = Buffer.from(`name="${fieldName}"`)
+  const index = body.indexOf(needle)
+  if (index === -1) return null
+  const headerEnd = body.indexOf('\r\n\r\n', index)
+  if (headerEnd === -1) return null
+  const start = headerEnd + 4
+  const end = body.indexOf('\r\n', start)
+  if (end === -1) return null
+  return body.subarray(start, end).toString('utf8').trim() || null
+}
+
+function stripMediaCostFields(data: Record<string, unknown>): void {
+  delete data.cost_tokens
+  if (data.usage && typeof data.usage === 'object' && !Array.isArray(data.usage)) {
+    const usage = { ...(data.usage as Record<string, unknown>) }
+    delete usage.cost_tokens
+    data.usage = usage
+  }
+}
+
+async function upstreamMediaFetch(input: {
+  baseUrl: string
+  path: string
+  secret: string
+  body: string | Buffer | Uint8Array
+  contentType: string
+  dispatcher?: Dispatcher
+  timeoutMs: number
+  clientSignal: AbortSignal
+}): Promise<Response> {
+  const targetUrl = `${input.baseUrl}/${input.path}`
+  assertSafeUpstreamUrl(targetUrl)
+  const headers = buildUpstreamRequestHeaders(input.secret, {
+    'Content-Type': input.contentType,
+    Accept: 'application/json',
+  })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), input.timeoutMs)
+  const onClientAbort = () => controller.abort()
+  if (input.clientSignal.aborted) {
+    clearTimeout(timeout)
+    controller.abort()
+  } else {
+    input.clientSignal.addEventListener('abort', onClientAbort, { once: true })
+  }
+  try {
+    return await undiciFetch(targetUrl, {
+      method: 'POST',
+      headers,
+      body: input.body,
+      signal: controller.signal,
+      dispatcher: input.dispatcher,
+      redirect: 'manual',
+    })
+  } finally {
+    clearTimeout(timeout)
+    input.clientSignal.removeEventListener('abort', onClientAbort)
+  }
+}
+
+async function proxyImageRequest(input: {
+  request: FastifyRequest
+  reply: FastifyReply
+  mode: 'generations' | 'edits'
+}) {
+  const { request, reply, mode } = input
+  const started = Date.now()
+  const sendError = (status: number, message: string, type = 'invalid_request_error') =>
+    sendOpenAiError(reply, status, message, type)
+
+  const auth = authenticateApiKey(request)
+  if (isAuthFailure(auth)) {
+    return sendError(auth.status, auth.error, auth.status === 402 ? 'billing_error' : 'authentication_error')
+  }
+
+  const contentTypeHeader = String(request.headers['content-type'] ?? '')
+  const isMultipart = mode === 'edits' && contentTypeHeader.toLowerCase().startsWith('multipart/form-data')
+  const rawBuffer = Buffer.isBuffer(request.body) ? request.body : null
+  let body: Record<string, unknown> = {}
+  let publicModelId = ''
+
+  if (isMultipart) {
+    if (!rawBuffer || rawBuffer.length === 0) {
+      return sendError(400, 'Invalid multipart body')
+    }
+    publicModelId = extractMultipartField(rawBuffer, 'model') ?? ''
+    if (!publicModelId) return sendError(400, 'model is required')
+    if (!extractMultipartField(rawBuffer, 'prompt')) return sendError(400, 'prompt is required')
+    if (!extractMultipartField(rawBuffer, 'image')) return sendError(400, 'image is required')
+  } else {
+    body = (request.body ?? {}) as Record<string, unknown>
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return sendError(400, 'Invalid request body, expected a JSON object')
+    }
+    publicModelId = typeof body.model === 'string' ? body.model.trim() : ''
+    if (!publicModelId) return sendError(400, 'model is required')
+    if (mode === 'generations' && (typeof body.prompt !== 'string' || !body.prompt.trim())) {
+      return sendError(400, 'prompt is required')
+    }
+    if (mode === 'edits' && body.image == null) {
+      return sendError(400, 'image is required')
+    }
+  }
+
+  const catalogModel = resolveModel(publicModelId)
+  const model = catalogModel && catalogModel.status === 'active' ? catalogModel : null
+  const upstreamModelId = (model?.upstream_id?.trim() || publicModelId).trim()
+  const usageModelId = model?.id ?? publicModelId
+  const provider = model?.provider ?? 'Image'
+
+  const limited = enforceGatewayRateLimit(request, reply, auth, sendError, {
+    keyLimit: RL.gatewayKey.limit,
+    keyWindowMs: RL.gatewayKey.windowMs,
+    scope: 'v1',
+    isPaidModel: true,
+  })
+  if (limited) return limited
+
+  if (auth.user.balance_tokens <= 0) {
+    return sendError(402, 'Insufficient balance', 'billing_error')
+  }
+  if (
+    auth.key.spend_limit_tokens !== null &&
+    auth.key.spent_tokens + (auth.key.reserved_tokens || 0) >= auth.key.spend_limit_tokens
+  ) {
+    return sendError(402, 'API key spend limit reached', 'billing_error')
+  }
+
+  const rawN = Number(Number.isFinite(Number(body.n)) ? body.n : extractMultipartField(rawBuffer ?? Buffer.alloc(0), 'n'))
+  const requestedImages = Number.isFinite(rawN) && rawN > 0 ? Math.floor(rawN) : 1
+  const billableImagesFallback = Math.min(4, Math.max(1, requestedImages))
+  const reserveMicros = Math.max(1, imageUnitPriceWalletMicros(usageModelId) * billableImagesFallback)
+
+  const clientAbortController = new AbortController()
+  const onClientClose = () => {
+    if (!reply.raw.writableEnded) clientAbortController.abort()
+  }
+  request.raw.on('close', onClientClose)
+  reply.raw.on('close', onClientClose)
+
+  const reservation = tryReserveTokens({
+    userId: auth.user.id,
+    apiKeyId: auth.key.id,
+    amount: reserveMicros,
+    modelId: usageModelId,
+    path: `/v1/images/${mode}`,
+    allowRestrictedCredits: true,
+    signal: clientAbortController.signal,
+  })
+  if (!reservation.ok) {
+    request.raw.off('close', onClientClose)
+    reply.raw.off('close', onClientClose)
+    return sendError(reservation.status, reservation.error, 'billing_error')
+  }
+
+  let reservationSettled = false
+  let slotAcquired = false
+  try {
+    const dispatch = await acquireDispatchSlot(auth.user.id, {
+      priority: true,
+      signal: clientAbortController.signal,
+    })
+    if (dispatch.timedOut) {
+      releaseReservation(reservation.reservationId)
+      reservationSettled = true
+      const retryAfterSec = 5
+      setRateLimitHeaders(reply, { limit: 0, remaining: 0, resetAt: Date.now() + retryAfterSec * 1000, retryAfterSec })
+      return sendError(
+        429,
+        'The service is currently busy. Your request was queued behind other users and timed out. Please retry shortly.',
+        'rate_limit_error',
+      )
+    }
+    slotAcquired = true
+
+    const targets = selectProviderTargets('apinex')
+    const baseUrls = baseUrlsForUpstream('apinex')
+    let lastStatus = 502
+    let lastError = 'Upstream image request failed'
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const target = targets[i]!
+      const baseUrl = baseUrls[i % baseUrls.length]!
+      try {
+        const upstream = await upstreamMediaFetch({
+          baseUrl,
+          path: `images/${mode}`,
+          secret: target.secret,
+          body: isMultipart ? rawBuffer! : JSON.stringify({ ...body, model: upstreamModelId }),
+          contentType: isMultipart ? contentTypeHeader : 'application/json',
+          dispatcher: dispatcherForProxyIndex(target.proxyIndex ?? null),
+          timeoutMs: 180_000,
+          clientSignal: clientAbortController.signal,
+        })
+
+        if (!upstream.ok) {
+          const errorBody = (await upstream.json().catch(() => ({}))) as Record<string, unknown>
+          lastStatus = upstream.status
+          lastError = extractErrorMessage(errorBody, upstream.status)
+          if (upstream.status === 401 || upstream.status === 402 || upstream.status === 403) {
+            markProviderSecretFailed(target.secret, lastError, upstream.status)
+            continue
+          }
+          if (isUpstreamTransient(upstream.status, lastError) && i < targets.length - 1) continue
+          break
+        }
+
+        const parsed = (await upstream.json().catch(() => null)) as Record<string, unknown> | null
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          lastStatus = 502
+          lastError = 'Invalid upstream image response'
+          break
+        }
+        const data = parsed
+        const upstreamCost = upstreamUsageCostTokens(parsed)
+        stripMediaCostFields(data)
+
+        const returnedImages = Array.isArray(data.data) ? data.data.length : 0
+        const billableImages = returnedImages > 0 ? returnedImages : billableImagesFallback
+        const costTokens =
+          upstreamCost > 0
+            ? retailWalletMicrosFromUpstreamCost(upstreamCost)
+            : Math.max(1, imageUnitPriceWalletMicros(usageModelId) * billableImages)
+
+        recordUsage({
+          userId: auth.user.id,
+          apiKeyId: auth.key.id,
+          modelId: usageModelId,
+          provider,
+          inputTokens: 0,
+          outputTokens: 0,
+          costTokens,
+          latencyMs: Date.now() - started,
+          status: 'ok',
+          reservationId: reservation.reservationId,
+        })
+        reservationSettled = true
+
+        return reply.send({ ...data, model: publicModelId })
+      } catch (reason) {
+        lastStatus = 502
+        lastError = upstreamFailureMessage(reason, {}, i < targets.length - 1, 'apinex')
+      }
+    }
+
+    recordUsage({
+      userId: auth.user.id,
+      apiKeyId: auth.key.id,
+      modelId: usageModelId,
+      provider,
+      inputTokens: 0,
+      outputTokens: 0,
+      costTokens: 0,
+      latencyMs: Date.now() - started,
+      status: 'error',
+      reservationId: reservation.reservationId,
+    })
+    reservationSettled = true
+    const responseStatus =
+      lastStatus === 401 || lastStatus === 402 || lastStatus === 403
+        ? 503
+        : lastStatus >= 400 && lastStatus < 600
+          ? lastStatus
+          : 502
+    return sendError(responseStatus, clientSafeUpstreamError(responseStatus, lastError), 'api_error')
+  } finally {
+    if (slotAcquired) releaseDispatchSlot()
+    request.raw.off('close', onClientClose)
+    reply.raw.off('close', onClientClose)
+    if (!reservationSettled) {
+      try {
+        releaseReservation(reservation.reservationId)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+async function proxyVoiceRequest(input: {
+  request: FastifyRequest
+  reply: FastifyReply
+  kind: 'stt' | 'tts'
+}) {
+  const { request, reply, kind } = input
+  const started = Date.now()
+  const sendError = (status: number, message: string, type = 'invalid_request_error') =>
+    sendOpenAiError(reply, status, message, type)
+
+  const auth = authenticateApiKey(request)
+  if (isAuthFailure(auth)) {
+    return sendError(auth.status, auth.error, auth.status === 402 ? 'billing_error' : 'authentication_error')
+  }
+
+  let forwardBody: string | Buffer | Uint8Array
+  let contentType = 'application/json'
+  let upstreamPath = `tools/voice/${kind}`
+  let reserveMicros = 1
+  let requestedUnits = 0
+
+  if (kind === 'stt') {
+    if (Buffer.isBuffer(request.body)) {
+      if (request.body.length === 0) return sendError(400, 'Audio body is required')
+      forwardBody = request.body
+      contentType = String(request.headers['content-type'] ?? 'application/octet-stream')
+      const queryIndex = request.url.indexOf('?')
+      if (queryIndex !== -1) upstreamPath += request.url.slice(queryIndex)
+    } else if (request.body && typeof request.body === 'object' && !Array.isArray(request.body)) {
+      const body = request.body as Record<string, unknown>
+      if (typeof body.url !== 'string' || !body.url.trim()) {
+        return sendError(400, 'url is required (or upload raw audio with an audio Content-Type)')
+      }
+      forwardBody = JSON.stringify(body)
+    } else {
+      return sendError(400, 'Send a JSON body with url, or raw audio with an audio Content-Type')
+    }
+    reserveMicros = sttReservationWalletMicros()
+  } else {
+    if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body) || Buffer.isBuffer(request.body)) {
+      return sendError(400, 'Invalid request body, expected a JSON object')
+    }
+    const body = request.body as Record<string, unknown>
+    const text = typeof body.text === 'string' ? body.text : ''
+    if (!text.trim()) return sendError(400, 'text is required')
+    if (text.length > TTS_MAX_CHARS) {
+      return sendError(400, `text must be at most ${TTS_MAX_CHARS} characters`)
+    }
+    requestedUnits = text.length
+    forwardBody = JSON.stringify(body)
+    reserveMicros = ttsPriceWalletMicros(requestedUnits)
+  }
+
+  const limited = enforceGatewayRateLimit(request, reply, auth, sendError, {
+    keyLimit: RL.gatewayKey.limit,
+    keyWindowMs: RL.gatewayKey.windowMs,
+    scope: 'v1',
+    isPaidModel: true,
+  })
+  if (limited) return limited
+
+  if (auth.user.balance_tokens <= 0) {
+    return sendError(402, 'Insufficient balance', 'billing_error')
+  }
+  if (
+    auth.key.spend_limit_tokens !== null &&
+    auth.key.spent_tokens + (auth.key.reserved_tokens || 0) >= auth.key.spend_limit_tokens
+  ) {
+    return sendError(402, 'API key spend limit reached', 'billing_error')
+  }
+
+  const usageModelId = kind === 'stt' ? 'tools/voice/stt' : 'tools/voice/tts'
+
+  const clientAbortController = new AbortController()
+  const onClientClose = () => {
+    if (!reply.raw.writableEnded) clientAbortController.abort()
+  }
+  request.raw.on('close', onClientClose)
+  reply.raw.on('close', onClientClose)
+
+  const reservation = tryReserveTokens({
+    userId: auth.user.id,
+    apiKeyId: auth.key.id,
+    amount: reserveMicros,
+    modelId: usageModelId,
+    path: `/v1/${upstreamPath.split('?')[0]}`,
+    allowRestrictedCredits: true,
+    signal: clientAbortController.signal,
+  })
+  if (!reservation.ok) {
+    request.raw.off('close', onClientClose)
+    reply.raw.off('close', onClientClose)
+    return sendError(reservation.status, reservation.error, 'billing_error')
+  }
+
+  let reservationSettled = false
+  let slotAcquired = false
+  try {
+    const dispatch = await acquireDispatchSlot(auth.user.id, {
+      priority: true,
+      signal: clientAbortController.signal,
+    })
+    if (dispatch.timedOut) {
+      releaseReservation(reservation.reservationId)
+      reservationSettled = true
+      const retryAfterSec = 5
+      setRateLimitHeaders(reply, { limit: 0, remaining: 0, resetAt: Date.now() + retryAfterSec * 1000, retryAfterSec })
+      return sendError(
+        429,
+        'The service is currently busy. Your request was queued behind other users and timed out. Please retry shortly.',
+        'rate_limit_error',
+      )
+    }
+    slotAcquired = true
+
+    const targets = selectProviderTargets('apinex')
+    const baseUrls = baseUrlsForUpstream('apinex')
+    let lastStatus = 502
+    let lastError = 'Upstream voice request failed'
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const target = targets[i]!
+      const baseUrl = baseUrls[i % baseUrls.length]!
+      try {
+        const upstream = await upstreamMediaFetch({
+          baseUrl,
+          path: upstreamPath,
+          secret: target.secret,
+          body: forwardBody,
+          contentType,
+          dispatcher: dispatcherForProxyIndex(target.proxyIndex ?? null),
+          timeoutMs: 180_000,
+          clientSignal: clientAbortController.signal,
+        })
+
+        if (!upstream.ok) {
+          const errorBody = (await upstream.json().catch(() => ({}))) as Record<string, unknown>
+          lastStatus = upstream.status
+          lastError = extractErrorMessage(errorBody, upstream.status)
+          if (upstream.status === 401 || upstream.status === 402 || upstream.status === 403) {
+            markProviderSecretFailed(target.secret, lastError, upstream.status)
+            continue
+          }
+          if (isUpstreamTransient(upstream.status, lastError) && i < targets.length - 1) continue
+          break
+        }
+
+        const responseContentType = String(upstream.headers.get('content-type') ?? '').toLowerCase()
+        const unitName = kind === 'stt' ? 'second' : 'character'
+        let costTokens = 0
+        let payload: Record<string, unknown> | null = null
+
+        if (!responseContentType.startsWith('audio/')) {
+          const parsed = (await upstream.json().catch(() => null)) as Record<string, unknown> | null
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            lastStatus = 502
+            lastError = 'Invalid upstream voice response'
+            break
+          }
+          payload = parsed
+          const rawUsage = parsed.usage && typeof parsed.usage === 'object' ? (parsed.usage as Record<string, unknown>) : null
+          const reportedUnits = Number(rawUsage?.units)
+          const units =
+            Number.isFinite(reportedUnits) && reportedUnits > 0
+              ? reportedUnits
+              : kind === 'stt'
+                ? 1
+                : Math.max(1, requestedUnits)
+          const upstreamCost = upstreamUsageCostTokens(parsed)
+          costTokens =
+            upstreamCost > 0
+              ? retailWalletMicrosFromUpstreamCost(upstreamCost)
+              : kind === 'stt'
+                ? sttPriceWalletMicros(units)
+                : ttsPriceWalletMicros(units)
+          stripMediaCostFields(parsed)
+          payload.usage = { unit: unitName, units }
+        } else {
+          if (kind === 'stt') {
+            lastStatus = 502
+            lastError = 'Invalid upstream voice response'
+            break
+          }
+          const audioBytes = Buffer.from(await upstream.arrayBuffer())
+          costTokens = ttsPriceWalletMicros(Math.max(1, requestedUnits))
+          recordUsage({
+            userId: auth.user.id,
+            apiKeyId: auth.key.id,
+            modelId: usageModelId,
+            provider: 'Voice',
+            inputTokens: 0,
+            outputTokens: 0,
+            costTokens,
+            latencyMs: Date.now() - started,
+            status: 'ok',
+            reservationId: reservation.reservationId,
+          })
+          reservationSettled = true
+          reply.header('Content-Type', upstream.headers.get('content-type') || 'audio/mpeg')
+          reply.header('Cache-Control', 'no-store')
+          return reply.send(audioBytes)
+        }
+
+        recordUsage({
+          userId: auth.user.id,
+          apiKeyId: auth.key.id,
+          modelId: usageModelId,
+          provider: 'Voice',
+          inputTokens: 0,
+          outputTokens: 0,
+          costTokens: Math.max(1, costTokens),
+          latencyMs: Date.now() - started,
+          status: 'ok',
+          reservationId: reservation.reservationId,
+        })
+        reservationSettled = true
+        return reply.send(payload)
+      } catch (reason) {
+        lastStatus = 502
+        lastError = upstreamFailureMessage(reason, {}, i < targets.length - 1, 'apinex')
+      }
+    }
+
+    recordUsage({
+      userId: auth.user.id,
+      apiKeyId: auth.key.id,
+      modelId: usageModelId,
+      provider: 'Voice',
+      inputTokens: 0,
+      outputTokens: 0,
+      costTokens: 0,
+      latencyMs: Date.now() - started,
+      status: 'error',
+      reservationId: reservation.reservationId,
+    })
+    reservationSettled = true
+    const responseStatus =
+      lastStatus === 401 || lastStatus === 402 || lastStatus === 403
+        ? 503
+        : lastStatus >= 400 && lastStatus < 600
+          ? lastStatus
+          : 502
+    return sendError(responseStatus, clientSafeUpstreamError(responseStatus, lastError), 'api_error')
+  } finally {
+    if (slotAcquired) releaseDispatchSlot()
+    request.raw.off('close', onClientClose)
+    reply.raw.off('close', onClientClose)
+    if (!reservationSettled) {
+      try {
+        releaseReservation(reservation.reservationId)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
 export async function registerGatewayRoutes(app: FastifyInstance) {
   app.get('/v1/balance', async (request, reply) => {
     const auth = authenticateApiKey(request)
@@ -2598,6 +3154,23 @@ export async function registerGatewayRoutes(app: FastifyInstance) {
 
   app.post('/v1/decisions/playground', GATEWAY_ROUTE_OPTIONS, async (request, reply) =>
     proxyDecisionRequest({ request, reply, playground: true }),
+  )
+
+  // Media endpoints (wallet billing): image generation/editing and voice STT/TTS
+  app.post('/v1/images/generations', MEDIA_ROUTE_OPTIONS, async (request, reply) =>
+    proxyImageRequest({ request, reply, mode: 'generations' }),
+  )
+
+  app.post('/v1/images/edits', MEDIA_ROUTE_OPTIONS, async (request, reply) =>
+    proxyImageRequest({ request, reply, mode: 'edits' }),
+  )
+
+  app.post('/v1/tools/voice/stt', MEDIA_ROUTE_OPTIONS, async (request, reply) =>
+    proxyVoiceRequest({ request, reply, kind: 'stt' }),
+  )
+
+  app.post('/v1/tools/voice/tts', MEDIA_ROUTE_OPTIONS, async (request, reply) =>
+    proxyVoiceRequest({ request, reply, kind: 'tts' }),
   )
 }
 
