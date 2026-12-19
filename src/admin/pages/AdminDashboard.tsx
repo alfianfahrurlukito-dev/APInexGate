@@ -163,6 +163,31 @@ export function AdminDashboard() {
           <strong>{data.stats.errorRate.toFixed(1)}%</strong>
           <small>Last 7 days</small>
         </article>
+
+        <article className="admin-stat-card">
+          <div className="admin-stat-label">
+            <IconUsers size={16} />
+            <span>Users</span>
+          </div>
+          <dl className="admin-stat-list">
+            <div>
+              <dt>Total users</dt>
+              <dd>{formatNumber(data.stats.users)}</dd>
+            </div>
+            <div>
+              <dt>New today</dt>
+              <dd>{formatNumber(data.stats.newToday ?? 0)}</dd>
+            </div>
+            <div>
+              <dt>New week</dt>
+              <dd>{formatNumber(data.stats.newWeek ?? 0)}</dd>
+            </div>
+            <div>
+              <dt>New month</dt>
+              <dd>{formatNumber(data.stats.newMonth ?? 0)}</dd>
+            </div>
+          </dl>
+        </article>
       </section>
 
       <section className="admin-chart-full">

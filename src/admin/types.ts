@@ -29,6 +29,9 @@ export type AdminOverview = {
   stats: {
     users: number
     activeUsers: number
+    newToday?: number
+    newWeek?: number
+    newMonth?: number
     activeKeys: number
     requests: number
     revenueCents: number

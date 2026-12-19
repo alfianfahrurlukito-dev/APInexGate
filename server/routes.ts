@@ -2063,6 +2063,14 @@ export async function registerRoutes(app: FastifyInstance) {
     if (!actor) return
     const users = db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }
     const activeUsers = db.prepare("SELECT COUNT(*) AS count FROM users WHERE status = 'active'").get() as { count: number }
+    const countNewUsers = (sinceMs: number) =>
+      Number(
+        (
+          db.prepare('SELECT COUNT(*) AS count FROM users WHERE created_at >= ?').get(
+            new Date(Date.now() - sinceMs).toISOString(),
+          ) as { count?: number }
+        )?.count ?? 0,
+      )
     const keys = db.prepare("SELECT COUNT(*) AS count FROM api_keys WHERE status = 'active'").get() as { count: number }
     const requests = db.prepare('SELECT COALESCE(SUM(requests), 0) AS count FROM users').get() as { count: number }
     const revenue = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS cents FROM balance_transactions WHERE type = 'top_up' AND status = 'completed'").get() as { cents: number }
@@ -2107,6 +2115,9 @@ export async function registerRoutes(app: FastifyInstance) {
       stats: {
         users: users.count,
         activeUsers: activeUsers.count,
+        newToday: countNewUsers(24 * 60 * 60 * 1000),
+        newWeek: countNewUsers(7 * 24 * 60 * 60 * 1000),
+        newMonth: countNewUsers(30 * 24 * 60 * 60 * 1000),
         activeKeys: keys.count,
         requests: requests.count,
         revenueCents: revenue.cents,
