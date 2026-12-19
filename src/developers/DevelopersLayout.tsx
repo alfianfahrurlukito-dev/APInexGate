@@ -37,6 +37,7 @@ const NAV: NavGroup[] = [
       { to: '/docs/models/responses', label: 'Responses' },
       { to: '/docs/models/messages', label: 'Messages' },
       { to: '/docs/models/decisions', label: 'Decisions' },
+      { to: '/docs/models/media', label: 'Image & Voice' },
       { to: '/docs/models/connect', label: 'Connect' },
     ],
   },
@@ -73,6 +74,8 @@ const DOC_TITLES: Record<string, string> = {
   '/developers/models/messages': 'Messages API',
   '/docs/models/decisions': 'Decisions API',
   '/developers/models/decisions': 'Decisions API',
+  '/docs/models/media': 'Image & Voice API',
+  '/developers/models/media': 'Image & Voice API',
   '/docs/models/connect': 'IDE & SDK Setup',
   '/developers/models/connect': 'IDE & SDK Setup',
 }

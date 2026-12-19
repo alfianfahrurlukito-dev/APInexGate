@@ -10,6 +10,8 @@ import {
   type ParamRow,
 } from './DevBlocks'
 import { apiBase, apiOrigin, brandSlug, siteHost, siteName } from '../lib/brand'
+import { MEDIA_MODELS, formatUsdPerUnit } from '../../shared/mediaModels'
+import { STT_USD_PER_SECOND, TTS_MAX_CHARS, TTS_USD_PER_CHAR } from '../../shared/mediaPricing'
 
 const AUTH_HEADER = 'Authorization: Bearer sk-…'
 const API_BASE = apiBase
@@ -669,6 +671,11 @@ Task: recommend a model for [describe workload], estimate cost for ~N input + M 
             <strong>/v1/decisions</strong>
             <span>Jev Group typed classification, moderation &amp; scoring</span>
           </Link>
+          <Link className="ref-tile" to="/docs/models/media">
+            <em>Media</em>
+            <strong>Image &amp; Voice</strong>
+            <span>Images per image, STT per second, TTS per character</span>
+          </Link>
           <Link className="ref-tile" to="/docs/models/connect">
             <em>Setup</em>
             <strong>IDE &amp; SDK</strong>
@@ -773,6 +780,169 @@ Task: recommend a model for [describe workload], estimate cost for ~N input + M 
         <p className="ref-muted">
           Wallet spend is prepaid. A priced model bills input and output at the dollars-per-million figure above. A free row does not debit the wallet; it draws subscription tokens, visible on GET /v1/balance.
         </p>
+      </Section>
+
+      <Section title="Image &amp; voice prices">
+        <p>
+          Media requests bill the USD wallet directly. <Link to="/docs/models/media">Image &amp; Voice</Link> lists the
+          endpoints, request fields, and examples.
+        </p>
+        <div className="ref-table-wrap">
+          <table className="ref-table">
+            <thead>
+              <tr>
+                <th>Model id</th>
+                <th>Type</th>
+                <th>Endpoint</th>
+                <th>Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MEDIA_MODELS.map((model) => (
+                <tr key={model.id}>
+                  <td>
+                    <code>{model.id}</code>
+                  </td>
+                  <td>{model.provider}</td>
+                  <td>
+                    <code>{model.endpoint}</code>
+                    {model.secondaryEndpoint ? (
+                      <>
+                        <br />
+                        <code>{model.secondaryEndpoint}</code>
+                      </>
+                    ) : null}
+                  </td>
+                  <td>
+                    <strong>
+                      {formatUsdPerUnit(model.usdPerUnit)} / {model.unitLabel}
+                    </strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+    </div>
+  )
+}
+
+export function DevMediaModelsPage() {
+  return (
+    <div className="ref-page">
+      <PageHeader
+        eyebrow="Models"
+        title="Image & Voice"
+        lead="Generate images, transcribe audio, and synthesize speech from the same API key. Every media call is billed from your prepaid USD wallet."
+      />
+
+      <Section title="Models and prices">
+        <div className="ref-table-wrap">
+          <table className="ref-table">
+            <thead>
+              <tr>
+                <th>Model id</th>
+                <th>Type</th>
+                <th>Endpoint</th>
+                <th>Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MEDIA_MODELS.map((model) => (
+                <tr key={model.id}>
+                  <td>
+                    <code>{model.id}</code>
+                  </td>
+                  <td>{model.provider}</td>
+                  <td>
+                    <code>{model.endpoint}</code>
+                    {model.secondaryEndpoint ? (
+                      <>
+                        <br />
+                        <code>{model.secondaryEndpoint}</code>
+                      </>
+                    ) : null}
+                  </td>
+                  <td>
+                    <strong>
+                      {formatUsdPerUnit(model.usdPerUnit)} / {model.unitLabel}
+                    </strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Media calls are not charged from token packages or subscriptions. They debit the USD wallet, so the same
+          prepaid balance covers chat and media requests.
+        </p>
+      </Section>
+
+      <Section title="Image generation">
+        <EndpointBadge method="POST" path="/v1/images/generations" />
+        <p>
+          Send a JSON body with a model id and prompt. The price is per generated image. When the response reports an
+          upstream cost, the wallet charge is that cost × 1.5.
+        </p>
+        <CodeBlock
+          code={`curl ${API_BASE()}/images/generations \\\n  -H "${AUTH_HEADER}" \\\n  -H "Content-Type: application/json" \\\n  -d '{
+    "model": "grok-imagine-2",
+    "prompt": "A cybernetic dragon above a neon city",
+    "size": "1024x1024",
+    "response_format": "b64_json"
+  }'`}
+        />
+      </Section>
+
+      <Section title="Image edits">
+        <EndpointBadge method="POST" path="/v1/images/edits" />
+        <p>
+          Upload an image with multipart/form-data, or send a base64 data URI in JSON. The same per-image price
+          applies.
+        </p>
+        <CodeBlock
+          code={`curl ${API_BASE()}/images/edits \\\n  -H "${AUTH_HEADER}" \\\n  -F "model=grok-imagine-2" \\\n  -F "image=@photo.png" \\\n  -F "prompt=Make the sky a neon sunset" \\\n  -F "response_format=b64_json"`}
+        />
+      </Section>
+
+      <Section title="Speech to text">
+        <EndpointBadge method="POST" path="/v1/tools/voice/stt" />
+        <p>
+          Send a JSON body with a public audio URL, or send raw audio with an audio Content-Type. Billing is per audio
+          second: {formatUsdPerUnit(STT_USD_PER_SECOND)} per second. Seconds round up with a minimum of 1 second. A
+          60-second hold is reserved before the request starts and the unused part is returned.
+        </p>
+        <CodeBlock
+          code={`curl ${API_BASE()}/tools/voice/stt \\\n  -H "${AUTH_HEADER}" \\\n  -H "Content-Type: application/json" \\\n  -d '{
+    "url": "https://example.com/interview.mp3",
+    "model": "nova-3",
+    "language": "en"
+  }'`}
+        />
+        <CodeBlock
+          title="Raw audio upload"
+          code={`curl "${API_BASE()}/tools/voice/stt?language=ru" \\\n  -H "${AUTH_HEADER}" \\\n  -H "Content-Type: audio/mpeg" \\\n  --data-binary @clip.mp3`}
+        />
+      </Section>
+
+      <Section title="Text to speech">
+        <EndpointBadge method="POST" path="/v1/tools/voice/tts" />
+        <p>
+          Send a JSON body with text. Billing is per input character: {formatUsdPerUnit(TTS_USD_PER_CHAR)} per
+          character, with a maximum of {TTS_MAX_CHARS.toLocaleString('en-US')} characters per request. Set
+          <code className="ref-inline">response_format</code> to <code className="ref-inline">audio</code> to get raw
+          audio bytes.
+        </p>
+        <CodeBlock
+          code={`curl ${API_BASE()}/tools/voice/tts \\\n  -H "${AUTH_HEADER}" \\\n  -H "Content-Type: application/json" \\\n  -d '{
+    "text": "Welcome to ${siteName()}.",
+    "model": "aura-2-thalia-en",
+    "encoding": "mp3",
+    "response_format": "audio"
+  }' \\\n  --output welcome.mp3`}
+        />
       </Section>
     </div>
   )

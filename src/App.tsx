@@ -52,6 +52,7 @@ import {
   DevModelsChatPage,
   DevModelsConnectPage,
   DevModelsDecisionsPage,
+  DevMediaModelsPage,
   DevModelsMessagesPage,
   DevModelsOverviewPage,
   DevModelsResponsesPage,
@@ -304,6 +305,7 @@ function developerChildRoutes() {
       <Route path="models/responses" element={<DevModelsResponsesPage />} />
       <Route path="models/messages" element={<DevModelsMessagesPage />} />
       <Route path="models/decisions" element={<DevModelsDecisionsPage />} />
+      <Route path="models/media" element={<DevMediaModelsPage />} />
       <Route path="models/connect" element={<DevModelsConnectPage />} />
       <Route path="*" element={<DeveloperSectionHome />} />
     </>

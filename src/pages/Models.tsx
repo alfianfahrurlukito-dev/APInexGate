@@ -8,6 +8,7 @@ import { providerSlug } from '../lib/providerStyle'
 
 import { sortProviders } from '../../shared/providers'
 import { isFreeWeight } from '../../shared/billing'
+import { MEDIA_MODELS, formatUsdPerUnit } from '../../shared/mediaModels'
 import { formatIdr } from '../lib/currency'
 import { ModelPreviewModal, setStatusModelsCache, type PreviewModel } from '../components/ModelPreviewModal'
 import './Models.css'
@@ -287,6 +288,86 @@ export function Models() {
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="models-media-section">
+        <div className="models-media-header">
+          <h2>Image &amp; Voice Models</h2>
+          <p>Wallet-billed media endpoints. Prices are per image, per second, and per character.</p>
+        </div>
+        <div className="models-table-container">
+          <table className="models-table media-table">
+            <thead>
+              <tr>
+                <th className="media-th-name">Name</th>
+                <th className="media-th-id">Model ID</th>
+                <th className="media-th-endpoint">Endpoint</th>
+                <th className="media-th-price">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MEDIA_MODELS.map((model) => {
+                const isCopied = copiedId === model.id
+                return (
+                  <tr key={model.id} className="media-row">
+                    <td>
+                      <div className="model-name-info">
+                        <strong className="model-cell-title">{model.name}</strong>
+                        <span className="media-note">{model.note}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="model-cell-id-row">
+                        <code className="model-cell-code">{model.id}</code>
+                        <button
+                          className={`model-cell-copy ${isCopied ? 'is-copied' : ''}`}
+                          type="button"
+                          title="Copy model ID"
+                          aria-label={`Copy ${model.id}`}
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(model.id)
+                            toast(`Copied ${model.id}`)
+                            setCopiedId(model.id)
+                            setTimeout(() => setCopiedId(null), 1800)
+                          }}
+                        >
+                          {isCopied ? (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" strokeWidth="2.8" aria-hidden>
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          ) : (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                          )}
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      <code className="model-cell-code">{model.endpoint}</code>
+                      {model.secondaryEndpoint ? (
+                        <div>
+                          <code className="model-cell-code">{model.secondaryEndpoint}</code>
+                        </div>
+                      ) : null}
+                    </td>
+                    <td>
+                      <div className="model-cell-rate media-price">
+                        <strong>
+                          {formatIdr(model.usdPerUnit)} <small className="media-unit">/ {model.unitLabel}</small>
+                        </strong>
+                        <small className="media-usd">
+                          {formatUsdPerUnit(model.usdPerUnit)} per {model.unitLabel}
+                        </small>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {!loading && filtered.length === 0 ? (

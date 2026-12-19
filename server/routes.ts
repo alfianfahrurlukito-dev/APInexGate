@@ -509,6 +509,7 @@ export async function registerRoutes(app: FastifyInstance) {
       { path: '/docs/models/responses', priority: '0.6', freq: 'monthly' },
       { path: '/docs/models/messages', priority: '0.6', freq: 'monthly' },
       { path: '/docs/models/decisions', priority: '0.6', freq: 'monthly' },
+      { path: '/docs/models/media', priority: '0.7', freq: 'weekly' },
       { path: '/docs/models/connect', priority: '0.6', freq: 'monthly' },
       { path: '/status', priority: '0.6', freq: 'daily' },
     ]

@@ -446,13 +446,74 @@
 /* ==========================================================================
    Responsive Adaptations
    ========================================================================== */
+/* Image & Voice media models */
+.models-media-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.models-media-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.models-media-header p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.media-row td {
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.04);
+  vertical-align: middle;
+}
+
+.media-row:last-child td {
+  border-bottom: none;
+}
+
+.media-th-name { width: 26%; }
+.media-th-id { width: 24%; }
+.media-th-endpoint { width: 28%; }
+.media-th-price { width: 22%; }
+
+.media-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.media-price {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.media-unit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.media-usd {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 @media (max-width: 768px) {
   .models-table thead th {
     padding: 10px 12px;
     font-size: 10px;
   }
 
-  .model-row td {
+  .model-row td,
+  .media-row td {
     padding: 10px 12px;
   }
 
