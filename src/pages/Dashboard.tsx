@@ -126,6 +126,13 @@ export function Dashboard() {
       : 0
   const freeTierBarTone =
     freeTierPercent >= 90 ? 'is-danger' : freeTierPercent >= 70 ? 'is-warn' : ''
+  const subscriptionBalance = stats?.subscriptionBalance ?? null
+  const boostNote =
+    freeTier && !freeTierPaid
+      ? freeTier.boost.boosted
+        ? `${formatTokenCount(freeTier.boostDailyTokens)}/day · balance unlocked`
+        : `${formatTokenCount(freeTier.baseDailyTokens)}/day · balance Rp${freeTier.boostMinBalanceIdr.toLocaleString('id-ID')} for 10M/day`
+      : ''
 
   const recentAll = stats?.recent ?? []
   const hasRecent = recentAll.length > 0
@@ -345,6 +352,21 @@ export function Dashboard() {
                   {freeTierPaid ? 'Extend subscription' : 'Get a subscription'} →
                 </Link>
               </div>
+
+              {boostNote ? <div className="ov-cockpit-boost">{boostNote}</div> : null}
+
+              {subscriptionBalance ? (
+                <div className="ov-cockpit-pool">
+                  <div className="ov-cockpit-pool-main">
+                    <span className="ov-micro-tag">Subscription Balance</span>
+                    <strong>{formatTokenCount(subscriptionBalance.totalTokens)} token Free</strong>
+                  </div>
+                  <span className="ov-cockpit-pool-meta">
+                    {formatTokenCount(subscriptionBalance.usedTokens)} used ·{' '}
+                    {formatTokenCount(subscriptionBalance.remainingTokens)} left today
+                  </span>
+                </div>
+              ) : null}
 
               {freeTier?.unlimited ? (
                 <div className="ov-cockpit-unlimited">

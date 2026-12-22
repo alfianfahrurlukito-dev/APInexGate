@@ -1,12 +1,16 @@
 import { db, getSetting, id, nowIso, setSetting } from './db.js'
-import { formatTokenCount } from '../shared/billing.js'
+import { formatTokenCount, TOKENS_PER_USD } from '../shared/billing.js'
 import { siteName, siteUrl } from '../shared/brand.js'
-import { debitWalletForPurchase } from './wallet.js'
+import { debitWalletForPurchase, walletAvailableTokens } from './wallet.js'
+import { IDR_PER_USD } from './poketo.js'
 import { applyOfferCents, consumeSubscriptionOffer, getActiveSubscriptionOffer } from './subscriptionOffers.js'
 import { applyCombinedSubscriptionBonus } from './promoBonus.js'
 import {
   DEFAULT_FREE_DAILY_TOKENS,
   DEFAULT_SUBSCRIPTION_PLANS,
+  FREE_BOOST_DAILY_TOKENS,
+  FREE_BOOST_MIN_BALANCE_IDR,
+  FREE_SUBSCRIPTION_BALANCE_TOKENS,
   SUBSCRIPTION_PLAN_KEYS,
   SUBSCRIPTIONS_PATH,
   defaultSubscriptionSettings,
@@ -21,6 +25,18 @@ import {
 } from '../shared/subscriptions.js'
 
 const SETTINGS_KEY = 'subscription_settings'
+const LEGACY_FREE_DAILY_TOKENS = 10_000_000
+
+function migrateLegacyFreeTierSetting() {
+  const raw = getSetting(SETTINGS_KEY, '')
+  if (!raw) return
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    if (parsed.freeDailyTokens !== LEGACY_FREE_DAILY_TOKENS) return
+    parsed.freeDailyTokens = DEFAULT_FREE_DAILY_TOKENS
+    setSetting(SETTINGS_KEY, JSON.stringify(parsed))
+  } catch {}
+}
 
 export function ensureSubscriptionSchema() {
   db.exec(`
@@ -100,6 +116,7 @@ export function ensureSubscriptionSchema() {
     CREATE INDEX IF NOT EXISTS idx_user_subscriptions_status
       ON user_subscriptions(status, expires_at);
   `)
+    migrateLegacyFreeTierSetting()
 }
 
 ensureSubscriptionSchema()
@@ -150,7 +167,10 @@ export function getSubscriptionSettings(): SubscriptionSettings {
     })
 
     return {
-      freeDailyTokens: clampInt(parsed.freeDailyTokens, defaults.freeDailyTokens, 0),
+      freeDailyTokens: Math.min(
+        clampInt(parsed.freeDailyTokens, defaults.freeDailyTokens, 0),
+        FREE_BOOST_DAILY_TOKENS,
+      ),
       plans,
     }
   } catch {
@@ -176,7 +196,7 @@ export function updateSubscriptionSettings(input: {
     freeDailyTokens:
       input.freeDailyTokens === undefined
         ? current.freeDailyTokens
-        : clampInt(input.freeDailyTokens, current.freeDailyTokens, 0),
+        : Math.min(clampInt(input.freeDailyTokens, current.freeDailyTokens, 0), FREE_BOOST_DAILY_TOKENS),
     plans: current.plans.map((plan) => {
       const patch = input.plans?.find((row) => row.key === plan.key)
       if (!patch) return { ...plan }
@@ -324,14 +344,41 @@ function freeUsedToday(userId: string, periodKey = utcPeriodKey()) {
   }
 }
 
+const BOOST_MIN_BALANCE_TOKENS = Math.ceil((FREE_BOOST_MIN_BALANCE_IDR / IDR_PER_USD) * TOKENS_PER_USD)
+
+export function getBoostState(userId: string) {
+  const balanceTokens = Math.max(0, Math.floor(walletAvailableTokens(userId)))
+  const balanceIdr = (balanceTokens / TOKENS_PER_USD) * IDR_PER_USD
+  return { boosted: balanceTokens >= BOOST_MIN_BALANCE_TOKENS, balanceIdr }
+}
+
+export function getFreeSubscriptionBalance() {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(tokens_used + COALESCE(tokens_reserved, 0)), 0) AS used
+       FROM free_tier_usage WHERE period_key = ?`,
+    )
+    .get(utcPeriodKey()) as { used: number } | undefined
+  const usedTokens = Math.max(0, Math.floor(Number(row?.used ?? 0)))
+  return {
+    totalTokens: FREE_SUBSCRIPTION_BALANCE_TOKENS,
+    usedTokens,
+    remainingTokens: Math.max(0, FREE_SUBSCRIPTION_BALANCE_TOKENS - usedTokens),
+  }
+}
+
 /**
  * Access resolution:
  * 1. Unexpired subscription: free models draw that pool until it is empty.
  * 2. Otherwise: the daily free allowance, which resets at 00:00 UTC.
  * A spent subscription stays blocked until it expires or the user buys another plan.
+ * The daily allowance is 10M when the wallet holds at least Rp 10.000, otherwise 1M.
  */
 export function getFreeTierAccess(userId: string): FreeTierAccess {
   expireDueSubscriptions()
+  const baseDailyTokens = getFreeDailyTokens()
+  const boost = getBoostState(userId)
+  const freeDailyLimit = boost.boosted ? FREE_BOOST_DAILY_TOKENS : baseDailyTokens
   const rawRow = loadActiveSubscriptionRow(userId)
 
   if (rawRow) {
@@ -352,11 +399,15 @@ export function getFreeTierAccess(userId: string): FreeTierAccess {
       expiresAt: rawRow.expires_at,
       resetsAt: null,
       telegramVerified: true,
+      baseDailyTokens,
+      boostDailyTokens: FREE_BOOST_DAILY_TOKENS,
+      boostMinBalanceIdr: FREE_BOOST_MIN_BALANCE_IDR,
+      boost,
     }
   }
 
   const todayKey = utcPeriodKey()
-  const dailyLimit = getFreeDailyTokens()
+  const dailyLimit = freeDailyLimit
   const usage = freeUsedToday(userId, todayKey)
   const totalCommitted = usage.used + usage.reserved
   return {
@@ -371,6 +422,10 @@ export function getFreeTierAccess(userId: string): FreeTierAccess {
     expiresAt: null,
     resetsAt: nextUtcResetIso(),
     telegramVerified: true,
+    baseDailyTokens,
+    boostDailyTokens: FREE_BOOST_DAILY_TOKENS,
+    boostMinBalanceIdr: FREE_BOOST_MIN_BALANCE_IDR,
+    boost,
   }
 }
 
@@ -415,7 +470,8 @@ export function tryReserveFreeTierTokens(userId: string, requestedTokens: number
     }
 
     // 2. Daily free allowance check
-    const dailyLimit = getFreeDailyTokens()
+    const boost = getBoostState(userId)
+    const dailyLimit = boost.boosted ? FREE_BOOST_DAILY_TOKENS : getFreeDailyTokens()
     const usage = freeUsedToday(userId, todayKey)
     const projected = usage.used + usage.reserved + amount
 
@@ -1001,7 +1057,7 @@ export function getAdminUserAllowances() {
     expiresAt: string | null
   }>()
 
-  const dailyLimit = getFreeDailyTokens()
+  const baseDailyLimit = getFreeDailyTokens()
   for (const r of rows) {
     if (r.plan_label && r.token_limit != null && r.token_limit > 0) {
       const used = r.tokens_used ?? 0
@@ -1018,8 +1074,10 @@ export function getAdminUserAllowances() {
         expiresAt: r.expires_at,
       })
     } else {
+      const boost = getBoostState(r.id)
+      const dailyLimit = boost.boosted ? FREE_BOOST_DAILY_TOKENS : baseDailyLimit
       const usage = freeUsedToday(r.id)
-      const used = usage.used
+      const used = usage.used + usage.reserved
       map.set(r.id, {
         planKey: null,
         planLabel: 'FREE',

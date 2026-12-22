@@ -353,6 +353,7 @@ export type CustomerStats = {
   hasTopup?: boolean
   telegramVerified?: boolean
   freeTier: SubscriptionAccess
+  subscriptionBalance?: SubscriptionBalance
   weekly: Array<{ day: string; spend_tokens: number; requests: number }>
   recent: Array<{
     id: string
@@ -481,6 +482,10 @@ export type SubscriptionAccess = {
   planLabel: string
   expiresAt: string | null
   resetsAt: string | null
+  baseDailyTokens: number
+  boostDailyTokens: number
+  boostMinBalanceIdr: number
+  boost: { boosted: boolean; balanceIdr: number }
 }
 
 export type SubscriptionPlanKey = 'day1' | 'day7' | 'day14' | 'day30'
@@ -538,10 +543,17 @@ export type SubscriptionHistoryEntry = {
   createdAt: string
 }
 
+export type SubscriptionBalance = {
+  totalTokens: number
+  usedTokens: number
+  remainingTokens: number
+}
+
 export type SubscriptionsResponse = {
   access: SubscriptionAccess
   subscription: SubscriptionRecord | null
   freeDailyTokens: number
+  subscriptionBalance?: SubscriptionBalance
   resetsAt: string
   rpmFree?: number
   rpmSubscription?: number

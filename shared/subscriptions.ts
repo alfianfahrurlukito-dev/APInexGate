@@ -77,7 +77,14 @@ export function defaultSubscriptionSettings(): SubscriptionSettings {
   }
 }
 
-export const DEFAULT_FREE_DAILY_TOKENS = 10_000_000
+export const DEFAULT_FREE_DAILY_TOKENS = 1_000_000
+
+/** Top-up balance required to unlock the 10M/day free allowance. */
+export const FREE_BOOST_DAILY_TOKENS = 10_000_000
+export const FREE_BOOST_MIN_BALANCE_IDR = 10_000
+
+/** Total free tokens APInex releases per day; shown as the subscription balance. */
+export const FREE_SUBSCRIPTION_BALANCE_TOKENS = 25_000_000
 
 export function utcPeriodKey(date: Date = new Date()) {
   return date.toISOString().slice(0, 10)
@@ -107,4 +114,8 @@ export type FreeTierAccess = {
   expiresAt: string | null
   resetsAt: string | null
   telegramVerified?: boolean
+  baseDailyTokens: number
+  boostDailyTokens: number
+  boostMinBalanceIdr: number
+  boost: { boosted: boolean; balanceIdr: number }
 }

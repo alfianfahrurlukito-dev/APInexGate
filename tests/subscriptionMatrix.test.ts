@@ -22,6 +22,7 @@ const {
   updateSubscriptionSettings,
 } = await import('../server/subscriptions.ts')
 const { InsufficientBalanceError } = await import('../server/wallet.ts')
+const { DEFAULT_FREE_DAILY_TOKENS } = await import('../shared/subscriptions.ts')
 
 function seed(id: string, balance = 0) {
   const at = new Date().toISOString()
@@ -126,7 +127,7 @@ test('an expired subscription falls back to a clean daily allowance even if the 
   const access = getFreeTierAccess('exact')
   assert.equal(access.mode, 'free')
   assert.equal(access.used, 0)
-  assert.equal(access.remaining, 10_000_000)
+  assert.equal(access.remaining, DEFAULT_FREE_DAILY_TOKENS)
   assert.equal(access.allowed, true)
   assert.equal(getActiveSubscription('exact'), null)
 })

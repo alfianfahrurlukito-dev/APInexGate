@@ -30,6 +30,9 @@ type PublicLevel = { level: number; topupUsd: number; weight: number }
 
 type PublicOffers = {
   freeDailyTokens: number
+  freeBoostDailyTokens: number
+  freeBoostMinBalanceIdr: number
+  subscriptionBalanceTokens: number
   idrPerUsd: number
   minTopupIdr: number
   referral: {
@@ -667,7 +670,9 @@ function FreeModelsSection({
   freeModels: PublicModel[]
   offers: PublicOffers | null
 }) {
-  const quota = offers?.freeDailyTokens ?? 10_000_000
+  const quota = offers?.freeDailyTokens ?? 1_000_000
+  const boostQuota = offers?.freeBoostDailyTokens ?? 10_000_000
+  const boostMin = offers?.freeBoostMinBalanceIdr ?? 10_000
   const minTopup = offers?.minTopupIdr ?? 10_000
   return (
     <Reveal className="lp-section lp-free" id="gratis">
@@ -694,7 +699,8 @@ function FreeModelsSection({
           </div>
           <p className="lp-fineprint">
             Kuota dihitung dari token input + output dikali faktor level akun: Level 1 = 3×, Level 5
-            = 1×. Top-up berbayar mulai {rupiah(minTopup)}.
+            = 1×. Saldo wallet minimal Rp{boostMin.toLocaleString('id-ID')} membuka {quotaLabel(boostQuota)} token/hari;
+            di bawah itu {quotaLabel(quota)} token/hari. Top-up berbayar mulai {rupiah(minTopup)}.
           </p>
         </div>
         <div className="lp-free-side">
@@ -1078,14 +1084,14 @@ function FaqSection() {
 
 /* ——— Final CTA ——— */
 
-function FinalCtaSection({ loggedIn }: { loggedIn: boolean }) {
+function FinalCtaSection({ loggedIn, freeQuota }: { loggedIn: boolean; freeQuota: number }) {
   return (
     <Reveal className="lp-final-wrap">
       <div className="lp-final">
         <div className="lp-final-glow" aria-hidden />
         <span className="lp-kicker">Siap mulai?</span>
         <h2>Siap panggil model pertamamu?</h2>
-        <p>Gratis 10 juta token setiap hari. Tanpa kartu kredit.</p>
+        <p>Gratis {quotaLabel(freeQuota)} token setiap hari. Tanpa kartu kredit.</p>
         <div className="lp-section-actions">
           <a className="btn lp-btn-on-grad btn-lg" href={loggedIn ? '/overview' : '/register'}>
             {loggedIn ? 'Buka dashboard' : 'Mulai gratis'}
@@ -1248,7 +1254,7 @@ export function Landing() {
   const activeCount = useMemo(() => models.filter((model) => model.dollarsPer1M > 0).length, [models])
   const exampleModelId = freeModels[0]?.id ?? 'free/model'
   const idrPerUsd = offers?.idrPerUsd ?? 19_000
-  const freeQuota = offers?.freeDailyTokens ?? 10_000_000
+  const freeQuota = offers?.freeDailyTokens ?? 1_000_000
 
   const heroVariants = reduce ? undefined : { hidden: {}, show: { transition: { staggerChildren: 0.1, delayChildren: 0.05 } } }
   const heroItem = reduce
@@ -1380,7 +1386,7 @@ export function Landing() {
 
       <FaqSection />
 
-      <FinalCtaSection loggedIn={loggedIn} />
+      <FinalCtaSection loggedIn={loggedIn} freeQuota={freeQuota} />
 
       <LandingFooter />
     </div>

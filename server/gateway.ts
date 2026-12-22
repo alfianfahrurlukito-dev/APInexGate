@@ -39,6 +39,7 @@ import { hasActivePackageQuota, packageGroupKeyForModel } from './tokenPackages.
 import {
   consumeFreeTierTokens,
   freeTierExhaustedMessage,
+  getFreeSubscriptionBalance,
   getFreeTierAccess,
 } from './subscriptions.js'
 
@@ -2505,6 +2506,11 @@ function subscriptionPayload(auth: AuthOk) {
     token_limit: access.limit,
     tokens_used: access.used,
     tokens_remaining: access.remaining,
+    base_daily_tokens: access.baseDailyTokens,
+    boost_daily_tokens: access.boostDailyTokens,
+    boost_min_balance_idr: access.boostMinBalanceIdr,
+    boost: access.boost,
+    subscription_balance: getFreeSubscriptionBalance(),
     expires_at_utc: access.expiresAt ? new Date(access.expiresAt).toISOString() : null,
     resets_at_utc: access.resetsAt ? new Date(access.resetsAt).toISOString() : null,
     allowed: access.allowed,

@@ -50,6 +50,7 @@ import {
   getAdminActiveSubscriptions,
   getAdminSubscriptionStats,
   getAdminUserAllowances,
+  getFreeSubscriptionBalance,
   getFreeTierAccess,
   getSubscriptionHistory,
   getSubscriptionSettings,
@@ -65,7 +66,13 @@ import {
   subscriptionSolanaPayConfigured,
   verifyAndCreditSubscriptionPayment,
 } from './subscriptionPayments.js'
-import { isSubscriptionPlanKey, nextUtcResetIso } from '../shared/subscriptions.js'
+import {
+  FREE_BOOST_DAILY_TOKENS,
+  FREE_BOOST_MIN_BALANCE_IDR,
+  FREE_SUBSCRIPTION_BALANCE_TOKENS,
+  isSubscriptionPlanKey,
+  nextUtcResetIso,
+} from '../shared/subscriptions.js'
 import { startOfWibDayIso } from '../shared/wib.js'
 import {
   adminRpmUser,
@@ -462,6 +469,9 @@ export async function registerRoutes(app: FastifyInstance) {
     const settings = getSubscriptionSettings()
     return {
       freeDailyTokens: settings.freeDailyTokens,
+      freeBoostDailyTokens: FREE_BOOST_DAILY_TOKENS,
+      freeBoostMinBalanceIdr: FREE_BOOST_MIN_BALANCE_IDR,
+      subscriptionBalanceTokens: FREE_SUBSCRIPTION_BALANCE_TOKENS,
       idrPerUsd: IDR_PER_USD,
       minTopupIdr: MIN_TOPUP_IDR,
       referral: {
@@ -1661,6 +1671,7 @@ export async function registerRoutes(app: FastifyInstance) {
       telegramVerified: true,
       // Free-model allowance shown next to the balance on Overview.
       freeTier: getFreeTierAccess(user.id),
+      subscriptionBalance: getFreeSubscriptionBalance(),
       weekly,
       recent: recent.map((row) => ({
         id: row.id,
@@ -1714,6 +1725,7 @@ export async function registerRoutes(app: FastifyInstance) {
       access: getFreeTierAccess(user.id),
       subscription: getActiveSubscription(user.id),
       freeDailyTokens: settings.freeDailyTokens,
+      subscriptionBalance: getFreeSubscriptionBalance(),
       resetsAt: nextUtcResetIso(),
       rpmFree: fairness.rpmFree,
       rpmSubscription: fairness.rpmSubscription,

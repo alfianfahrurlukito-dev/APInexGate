@@ -16,12 +16,15 @@ const {
   activateSubscription,
   consumeFreeTierTokens,
   expireDueSubscriptions,
+  ensureSubscriptionSchema,
   freeTierExhaustedMessage,
+  getFreeSubscriptionBalance,
   getActiveSubscription,
   getFreeTierAccess,
   getSubscriptionSettings,
   revokeActiveSubscription,
   runSubscriptionExpiryNotifications,
+  tryReserveFreeTierTokens,
   updateSubscriptionSettings,
 } = await import('../server/subscriptions.ts')
 const { nextUtcResetIso, utcPeriodKey, DEFAULT_FREE_DAILY_TOKENS } = await import(
@@ -36,49 +39,103 @@ function seedUser(userId: string) {
   ).run(userId, userId, `${userId}@example.invalid`, at, at)
 }
 
-test('defaults give every user 10M free tokens per day', () => {
+test('defaults give every user 1M free tokens per day', () => {
   seedUser('free1')
   const settings = getSubscriptionSettings()
   assert.equal(settings.freeDailyTokens, DEFAULT_FREE_DAILY_TOKENS)
-  assert.equal(settings.freeDailyTokens, 10_000_000)
+  assert.equal(settings.freeDailyTokens, 1_000_000)
 
   const access = getFreeTierAccess('free1')
   assert.equal(access.allowed, true)
   assert.equal(access.mode, 'free')
   assert.equal(access.planLabel, 'FREE')
-  assert.equal(access.limit, 10_000_000)
+  assert.equal(access.limit, 1_000_000)
   assert.equal(access.used, 0)
-  assert.equal(access.remaining, 10_000_000)
+  assert.equal(access.remaining, 1_000_000)
   assert.equal(access.unlimited, false)
   assert.equal(access.resetsAt, nextUtcResetIso())
 })
 
+test('Rp 10.000 wallet balance unlocks the 10M daily allowance', () => {
+  seedUser('boost_on')
+  db.prepare('UPDATE users SET balance_tokens = ? WHERE id = ?').run(600_000, 'boost_on')
+  const access = getFreeTierAccess('boost_on')
+  assert.equal(access.mode, 'free')
+  assert.equal(access.limit, 10_000_000)
+  assert.equal(access.remaining, 10_000_000)
+  assert.equal(access.boost.boosted, true)
+  assert.ok(access.boost.balanceIdr >= 10_000)
+})
+
+test('below Rp 10.000 stays at 1M and a 10M reservation is blocked', () => {
+  seedUser('boost_off')
+  db.prepare('UPDATE users SET balance_tokens = ? WHERE id = ?').run(100_000, 'boost_off')
+  const access = getFreeTierAccess('boost_off')
+  assert.equal(access.limit, 1_000_000)
+  assert.equal(access.boost.boosted, false)
+  assert.ok(access.boost.balanceIdr < 10_000)
+
+  const reserve = tryReserveFreeTierTokens('boost_off', 9_000_000)
+  assert.equal(reserve.ok, false)
+})
+
+test('dropping below the balance mid-day locks the user back to 1M', () => {
+  seedUser('boost_drop')
+  db.prepare('UPDATE users SET balance_tokens = ? WHERE id = ?').run(600_000, 'boost_drop')
+  assert.equal(getFreeTierAccess('boost_drop').limit, 10_000_000)
+
+  const reserve = tryReserveFreeTierTokens('boost_drop', 9_000_000)
+  assert.equal(reserve.ok, true)
+
+  db.prepare('UPDATE users SET balance_tokens = ? WHERE id = ?').run(100_000, 'boost_drop')
+  const after = getFreeTierAccess('boost_drop')
+  assert.equal(after.mode, 'free')
+  assert.equal(after.baseDailyTokens, 1_000_000)
+  assert.equal(after.boostDailyTokens, 10_000_000)
+  assert.equal(after.limit, 1_000_000)
+  assert.equal(after.boost.boosted, false)
+  // The 9M hold still blocks the lower 1M allowance; used excludes in-flight holds.
+  assert.equal(after.used, 0)
+  assert.equal(after.remaining, 0)
+  assert.equal(after.allowed, false)
+})
+
+test('subscription balance reports the 25M APInex pool', () => {
+  seedUser('pool1')
+  const before = getFreeSubscriptionBalance()
+  consumeFreeTierTokens('pool1', 1_234_567)
+  const after = getFreeSubscriptionBalance()
+  assert.equal(after.totalTokens, 25_000_000)
+  assert.equal(after.usedTokens - before.usedTokens, 1_234_567)
+  assert.equal(after.remainingTokens, 25_000_000 - after.usedTokens)
+})
+
 test('free usage accumulates and blocks exactly at the limit', () => {
   seedUser('free2')
-  consumeFreeTierTokens('free2', 4_000_000)
+  consumeFreeTierTokens('free2', 400_000)
   let access = getFreeTierAccess('free2')
-  assert.equal(access.used, 4_000_000)
-  assert.equal(access.remaining, 6_000_000)
+  assert.equal(access.used, 400_000)
+  assert.equal(access.remaining, 600_000)
   assert.equal(access.allowed, true)
 
   // Exactly at the limit is exhausted, not still allowed.
-  consumeFreeTierTokens('free2', 6_000_000)
+  consumeFreeTierTokens('free2', 600_000)
   access = getFreeTierAccess('free2')
-  assert.equal(access.used, 10_000_000)
+  assert.equal(access.used, 1_000_000)
   assert.equal(access.remaining, 0)
   assert.equal(access.allowed, false)
 
   // Overshoot never reports negative remaining.
-  consumeFreeTierTokens('free2', 5_000_000)
+  consumeFreeTierTokens('free2', 500_000)
   access = getFreeTierAccess('free2')
-  assert.equal(access.used, 15_000_000)
+  assert.equal(access.used, 1_500_000)
   assert.equal(access.remaining, 0)
   assert.equal(access.allowed, false)
 })
 
 test('the 402 message names the free limit and the subscriptions page', () => {
   seedUser('free3')
-  consumeFreeTierTokens('free3', 10_000_000)
+  consumeFreeTierTokens('free3', 1_000_000)
   const message = freeTierExhaustedMessage(getFreeTierAccess('free3'))
   assert.match(message, /Free daily limit reached/)
   assert.match(message, /\/subscriptions/)
@@ -94,12 +151,12 @@ test('free tier does not require a linked account', () => {
   const access = getFreeTierAccess('checkin_user')
   assert.equal(access.allowed, true)
   assert.equal(access.mode, 'free')
-  assert.equal(access.remaining, 10_000_000)
+  assert.equal(access.remaining, 1_000_000)
 })
 
 test('daily bucket is keyed per UTC day, so 00:00 UTC resets it', () => {
   seedUser('free4')
-  consumeFreeTierTokens('free4', 9_999_999)
+  consumeFreeTierTokens('free4', 999_999)
   assert.equal(getFreeTierAccess('free4').allowed, true)
 
   // Simulate the next UTC day by relabelling today's bucket as yesterday's.
@@ -108,7 +165,7 @@ test('daily bucket is keyed per UTC day, so 00:00 UTC resets it', () => {
 
   const access = getFreeTierAccess('free4')
   assert.equal(access.used, 0)
-  assert.equal(access.remaining, 10_000_000)
+  assert.equal(access.remaining, 1_000_000)
   assert.equal(access.allowed, true)
 
   // Yesterday's row is retained, so history is not destroyed by the rollover.
@@ -297,19 +354,32 @@ test('revoking returns the user to the free allowance', () => {
   assert.equal(revokeActiveSubscription('sub7').revoked, false)
 })
 
+test('free daily allowance is capped at 10M', () => {
+  seedUser('cap')
+  updateSubscriptionSettings({ freeDailyTokens: 25_000_000 })
+  assert.equal(getSubscriptionSettings().freeDailyTokens, 10_000_000)
+  assert.equal(getFreeTierAccess('cap').limit, 10_000_000)
+})
+
 test('admin can raise the free daily allowance', () => {
   seedUser('free5')
-  updateSubscriptionSettings({ freeDailyTokens: 25_000_000 })
+  updateSubscriptionSettings({ freeDailyTokens: 10_000_000 })
   const access = getFreeTierAccess('free5')
-  assert.equal(access.limit, 25_000_000)
-  assert.equal(access.remaining, 25_000_000)
+  assert.equal(access.limit, 10_000_000)
+  assert.equal(access.remaining, 10_000_000)
 
-  consumeFreeTierTokens('free5', 24_000_000)
+  consumeFreeTierTokens('free5', 9_000_000)
   assert.equal(getFreeTierAccess('free5').allowed, true)
   consumeFreeTierTokens('free5', 1_000_000)
   assert.equal(getFreeTierAccess('free5').allowed, false)
 
   updateSubscriptionSettings({ freeDailyTokens: DEFAULT_FREE_DAILY_TOKENS })
+})
+
+test('legacy 10M free setting migrates to 1M', () => {
+  updateSubscriptionSettings({ freeDailyTokens: 10_000_000 })
+  ensureSubscriptionSchema()
+  assert.equal(getSubscriptionSettings().freeDailyTokens, 1_000_000)
 })
 
 test('settings persist plan edits and reject nonsense values', () => {
